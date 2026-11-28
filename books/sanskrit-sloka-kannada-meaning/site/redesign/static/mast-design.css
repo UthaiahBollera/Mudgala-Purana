@@ -1,0 +1,106 @@
+/* A compact editorial masthead, shared by the library and its local editions. */
+.masthead {background:var(--surface);border-bottom:1px solid var(--line)}
+.mast-inner {position:relative;min-height:82px;gap:22px}
+.masthead .mast-brand {color:var(--ink);font-size:clamp(1.18rem,1.55vw,1.54rem);gap:10px;letter-spacing:-.035em}
+.masthead .mast-brand>span:last-child {white-space:nowrap}
+.masthead .mast-icon {width:42px;height:42px;border:1px solid var(--line);border-radius:11px;background:var(--paper);color:var(--wine);flex:none}
+.masthead .mast-icon svg {width:33px;height:33px}
+.mast-nav {gap:clamp(11px,1.65vw,23px);font-size:.86rem}
+.mast-nav a:not(.mast-read),.mast-more summary {color:var(--ink)}
+.mast-desktop {gap:inherit;align-items:center}
+.mast-nav a:not(.mast-read):hover,.mast-nav a[aria-current=page] {color:var(--wine);text-underline-offset:6px}
+.mast-nav .mast-read {border-radius:7px;min-height:44px;padding-inline:17px;gap:8px;box-shadow:none}
+.mast-nav .mast-read::after {content:"";display:block;width:6px;height:6px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg)}
+.mast-more {position:static}
+.mast-more summary {display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:0 9px;min-height:44px}
+.mast-more summary svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+.mast-more[open] summary {background:var(--panel);text-decoration:none}
+.mast-menu {width:min(100%,285px);right:0;top:calc(100% + 5px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:0 12px 32px #2525271c}
+.mast-menu a {padding:0 11px;border-radius:5px}
+.mast-menu a:hover,.mast-menu a:focus-visible {background:var(--panel)}
+.reader-page .mast-inner {min-height:64px}
+.reader-page .masthead .mast-brand {letter-spacing:0;font-size:1.18rem}
+.locale-kn .masthead .mast-brand {letter-spacing:0}
+@media(max-width:760px){
+ .mast-inner {min-height:58px;gap:7px}
+ .masthead .mast-brand,.reader-page .masthead .mast-brand {font-size:clamp(.84rem,3.7vw,1.12rem);gap:6px}
+ .masthead .mast-icon {width:32px;height:32px;border-radius:8px}
+ .masthead .mast-icon svg {width:27px;height:27px}
+ .mast-nav {gap:7px;font-size:.75rem}
+ .mast-more summary {width:44px;min-width:44px;padding:0}
+ .mast-more summary span {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .mast-more summary svg {width:20px;height:20px}
+ .mast-nav .mast-read {padding-inline:10px}
+ .mast-nav .mast-read::after {display:none}
+ .reader-page .mast-inner {min-height:54px}
+ .mast-menu {top:calc(100% + 4px)}
+}
+@media(max-width:350px){
+ .masthead .mast-brand,.reader-page .masthead .mast-brand {font-size:.84rem;gap:5px}
+ .mast-nav {font-size:.69rem;gap:5px}
+ .mast-nav .mast-read {padding-inline:8px}
+}
+@media(max-width:350px){
+ .masthead .mast-brand>span:last-child {max-width:82px;white-space:normal}
+ .masthead .mast-brand {line-height:1.08}
+}
+
+/* Navy is reserved for the masthead and cover panel. The reading surface stays light. */
+:root {--mast-navy:#142638;--mast-light:#f8f6ee;--mast-accent:#edce92}
+.masthead {background:var(--mast-navy);border-color:#29415a}
+.masthead .mast-brand,.masthead .mast-nav>a:not(.mast-read),.masthead .mast-desktop a,.masthead .mast-more summary {color:var(--mast-light)}
+.masthead .mast-brand small {color:#dcdee3}
+.masthead .mast-icon {background:transparent;border-color:#d5b68180;color:var(--mast-accent)}
+.masthead .mast-nav .mast-read,.library-hero .gold {background:var(--mast-accent);border:1px solid var(--mast-accent);color:var(--mast-navy)}
+.masthead .mast-nav .mast-read:hover,.library-hero .gold:hover {background:#f6e0b2;border-color:#f6e0b2}
+.masthead .mast-nav>a:not(.mast-read):hover,.masthead .mast-desktop a:hover {color:var(--mast-accent)}
+.mast-more summary {border-color:#91a0ad}
+.mast-more[open] summary {background:#263d54}
+.masthead :is(a,summary):focus-visible,.library-hero :is(a,button):focus-visible {outline-color:#fff}
+.mast-menu :is(a,summary):focus-visible {outline-color:var(--focus)}
+.library-hero {background:var(--mast-navy);border-color:var(--mast-navy)}
+.library-hero h1 {color:var(--mast-light)}
+.library-hero .library-strap {color:#dce3ea}
+.book-panel .download-format {margin-top:16px}
+.book-panel .download-format+.download-format {padding-top:14px;border-top:1px solid var(--line)}
+.book-panel .download-format h3 {margin:0;font-size:1rem;color:var(--ink)}
+.book-panel .download-format p {margin:4px 0 9px;font-size:.9rem}
+.download-actions {display:flex;flex-wrap:wrap;gap:8px}
+.book-panel .download-primary {background:var(--mast-navy);color:white}
+.book-panel .download-primary:hover {background:#26415c}
+@media(forced-colors:active) {
+ .masthead :is(a,summary):focus-visible,.library-hero :is(a,button):focus-visible,.mast-menu :is(a,summary):focus-visible {outline-color:Highlight}
+}
+
+/* Library masthead: an ivory wordmark and a distinct, calmer trail of links. */
+.masthead {background:#fdfdfa;border-color:#d2d6d9}
+.masthead .mast-brand,.masthead .mast-nav>a:not(.mast-read),.masthead .mast-desktop a,.masthead .mast-more summary {color:#172c42}
+.masthead .mast-brand small {color:#515357}
+.masthead .mast-icon {width:44px;height:44px;background:transparent;border:0;border-radius:0}
+.masthead .mast-icon img {display:block;width:100%;height:auto}
+.masthead .mast-nav .mast-read {background:#172c42;border-color:#172c42;color:#fff}
+.masthead .mast-nav .mast-read:hover {background:#304c67;border-color:#304c67}
+.masthead .mast-nav>a:not(.mast-read):hover,.masthead .mast-desktop a:hover {color:#572333}
+.mast-more summary {border-color:#77787c}
+.mast-more[open] summary {background:#efefeb}
+.masthead :is(a,summary):focus-visible {outline-color:var(--focus)}
+.library .mast-inner {min-height:68px}
+@media(min-width:1121px){
+ .library .mast-inner {display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:0;padding-top:10px}
+ .library .mast-nav {display:contents}
+ .library .mast-inner>.mast-brand {grid-area:1/1}
+ .library .mast-nav>.mast-read {grid-area:1/2;justify-self:end}
+ .library .mast-nav>.mast-chapters,.library .mast-nav>a[href$="#languages"]:not(.mast-read),.library .mast-desktop {grid-row:2}
+ .library .mast-inner {grid-template-columns:auto auto minmax(0,1fr) auto;column-gap:24px}
+ .library .mast-inner>.mast-brand {grid-column:1/4}
+ .library .mast-nav>.mast-read {grid-column:4}
+ .library .mast-desktop {grid-column:3/5;display:flex;gap:clamp(16px,2.3vw,32px);justify-content:flex-start}
+ .library .mast-nav>a[href$="#languages"]:not(.mast-read) {grid-column:2}
+ .library .mast-nav>.mast-chapters {grid-column:1}
+ .library .mast-nav>a:not(.mast-read),.library .mast-desktop a {min-height:42px}
+}
+@media(max-width:760px){
+ .masthead .mast-icon {width:33px;height:33px}
+ .library .mast-inner {min-height:58px}
+}
+@media(forced-colors:active){.masthead :is(a,summary):focus-visible{outline-color:Highlight}}

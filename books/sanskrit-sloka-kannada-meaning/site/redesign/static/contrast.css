@@ -1,0 +1,93 @@
+/* Keep the warmth in the artwork, not behind the text. */
+:root {
+  --paper:#f7f7f3; --surface:#fdfdfa; --panel:#efefeb;
+  --ink:#252527; --muted:#515357; --wine:#572333;
+  --wine-hover:#713247; --deep:#252327; --line:#d3d3cf;
+  --control-border:#77787c; --focus:#384477;
+}
+.masthead {background:var(--surface);border-color:var(--line)}
+.mast-brand,.mast-nav a,.mast-more summary {color:var(--wine)}
+.mast-brand small {color:var(--muted)}
+.mast-nav .mast-read,.library .gold {color:#fff;background:var(--wine);border:1px solid var(--wine)}
+.mast-nav .mast-read:hover,.library .gold:hover {background:var(--wine-hover)}
+.mast-icon {background:var(--wine);color:#fff;border-color:var(--wine)}
+.mast-menu,.library .lang-cell,.library .available,.book-panel,.lang-tools input {background:var(--surface);border-color:var(--line)}
+.lang-tools input,.lang-filter button,.outline {border-color:var(--control-border)}
+.lang-tools input::placeholder {color:var(--muted);opacity:1}
+.library .lang-state,.lang-state small {color:var(--muted)}
+.library .available:hover,.library .available:focus-visible,.outline:hover {background:var(--panel);border-color:var(--control-border)}
+.library-about,.empty {background:var(--panel)}
+.library h1 {color:var(--surface)}
+.library-strap,.library-copy .eyebrow {color:#dedde1}
+.library .gold {border-color:#ce9eb0}
+.library-art {background:var(--deep)}
+.library-art:after {background:linear-gradient(90deg,var(--deep),transparent 29%)}
+.reader-scroller,.reader-pickers select,.reader-pagination button,.chapter-end button {background:var(--surface)}
+.reader-pickers select,.reader-pagination button,.chapter-end button {border-color:var(--control-border)}
+.reader-actions .view-controls,.reader-actions .size-controls,.reader-content .review-group,.reader-content .packed-group {background:var(--panel)}
+.reader-content p.meaning,.reader-content p[lang=kn] {color:#353539}
+.reader-content p[lang=sa-Knda],.reader-content .verse {color:var(--ink)}
+.reader-content h3,.reader-content .review-sloka h2,.reader-content .num,.eyebrow {color:var(--wine)}
+.reader-content .review-group:has(.range-tag) .review-sloka h2 {opacity:1}
+.reader-content [id]:target {background:#e7dfe3}
+:is(a,button,summary,input,select,[tabindex]):focus-visible {
+  outline:3px solid var(--focus);outline-offset:3px;
+}
+.library-hero :focus-visible {outline-color:#fff}
+@media(max-width:600px) {
+ .library-art:after {background:linear-gradient(180deg,var(--deep),transparent 23%)}
+}
+@media(forced-colors:active) {
+ :is(a,button,summary,input,select,[tabindex]):focus-visible,.library-hero :focus-visible {outline-color:Highlight}
+}
+
+/* The artwork stays in its natural 3:2 frame, even on the smallest screen. */
+.library-hero { min-height:0; background:var(--surface); border:1px solid var(--line) }
+.library h1 { color:var(--ink); line-height:1 }
+.library-strap { color:var(--muted) }
+.library-art { min-height:0; align-self:center; overflow:hidden }
+.library-art img { position:static; display:block; width:100%; height:auto; object-fit:contain }
+.library-art::after { content:none }
+.library-art::before { inset:auto auto 2% 3%; width:32%; height:42%; background:radial-gradient(ellipse,#f8ce8c46,transparent 66%) }
+.library .gold { border-color:var(--wine) }
+.library-hero :focus-visible { outline-color:var(--focus) }
+.reader-content>section>h2 { margin-bottom:12px }
+.reader-content .review-group,.reader-content .packed-group { margin:13px 0; }
+.reader-content .review-group:has(.range-tag) .review-sloka { padding-top:0 }
+.reader-content .review-group:has(.range-tag) .review-sloka h2:not(:focus-within) {
+  width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+.reader-content .review-group:has(.range-tag) .review-sloka h2:focus-within {
+  position:static; transform:none; margin-bottom:5px;
+}
+.reader-content .range-tag { margin-bottom:8px }
+.reader-content .review-group:has(.range-tag) .review-meaning:first-of-type,
+.reader-content .review-group:has(.range-tag) .review-sloka + hr + .review-meaning { margin-top:12px }
+.reader-content .review-group:has(.range-tag):not(:has(.review-sloka ~ .review-sloka)) .review-meaning h3 { display:none }
+.reader-pickers select { min-width:0; max-width:100%; }
+@media(max-width:760px) {
+ .library-hero {grid-template-columns:1fr}
+ .library-copy {padding:20px clamp(16px,5vw,36px) 16px}
+ .library h1 {font-size:clamp(2.35rem,10.8vw,4.1rem)}
+ .library h1 br {display:none}
+ .library-strap {margin:9px 0 12px; max-width:none}
+ .library-art img {width:100%;height:auto;max-height:390px}
+ .reader-page .mast-nav>.mast-read {display:none}
+ .reader-page .mast-menu {right:0}
+}
+@media(max-width:630px) {
+ .reader-toolbar {column-gap:12px;row-gap:6px;padding:3px 0 8px}
+ .reader-pickers select,.reader-actions button {min-height:38px}
+ .reader-content,.chapter-end {padding-inline:clamp(10px,3.5vw,18px)}
+ .reader-content {line-height:1.82}
+ .reader-content .review-group,.reader-content .packed-group {padding:12px 10px}
+}
+@media(forced-colors:active) {
+ .library-hero :focus-visible {outline-color:Highlight}
+}
+.library .library-about { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:clamp(20px,4vw,52px); scroll-margin-top:14px }
+.library-about section { min-width:0 }
+.library .library-about p { line-height:1.65 }
+@media(max-width:690px) {
+ .library .library-about { grid-template-columns:1fr; gap:20px }
+}

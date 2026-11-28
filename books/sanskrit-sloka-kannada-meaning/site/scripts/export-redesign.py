@@ -1,0 +1,211 @@
+"""Layer the public redesign onto the existing validated static export, without changing its sources."""
+from html import escape
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlsplit, urljoin
+import hashlib, json, os, re, shutil
+
+site = Path(__file__).resolve().parents[1]
+out = site / 'out'
+templates = site / 'redesign/templates'
+assets = '/redesign-assets/'
+origin = 'https://mudgalapurana.com'
+book = '/kn/mudgala-purana/'
+counts = (54, 74, 51, 52, 45, 45, 16, 50, 41)
+pdf = 'mudgala-purana-nine-khandas-kannada.pdf'
+preview = os.environ.get('VERCEL_ENV') != 'production'
+digits = str.maketrans('0123456789', '೦೧೨೩೪೫೬೭೮೯')
+kn = lambda number: str(number).translate(digits)
+def khanda(k): return f'{book}khanda-{k}/'
+def chapter(k, c): return f'{khanda(k)}{c}/'
+def read(name): return (templates / name).read_text(encoding='utf-8')
+def file(route): return out / (route.strip('/') + '/index.html' if route != '/' else 'index.html')
+def write(route, s):
+    target = file(route)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Overwritten legacy Next client navigation data does not describe redesigned documents.
+    for old in target.parent.glob('index*.txt'): old.unlink()
+    s = re.sub(r'<meta name="robots"[^>]*>', '', s)
+    robots = '<meta name="robots" content="noindex,nofollow">' if preview else ''
+    canonical = f'<link rel="canonical" href="{origin}{route}">'
+    target.write_text(s.replace('</head>', robots + canonical + '</head>', 1), encoding='utf-8')
+
+mapping = {
+    '/index.html':'/', '/reader.html':book+'chapters/', '/about.html':'/about-the-purana/',
+    '/mission.html':'/our-mission/', '/kn/index.html':book, '/kn/':book,
+    '/kn/about.html':'/kn/about-the-purana/', '/kn/mission.html':'/kn/our-mission/',
+}
+attr = re.compile(r'\b(href|src|data-edition-page)="([^"]+)"')
+def adapt(s, template):
+    def resolve(m):
+        key,v=m.groups()
+        if v.startswith(('https://','http://','/','#')): return m[0]
+        u=urlsplit(urljoin('https://draft.invalid/'+template,v))
+        if u.path == '/reader.html' and u.query == 'lang=kn': dest=chapter(1,1)
+        elif u.path in mapping: dest=mapping[u.path]
+        elif u.path.startswith('/book/'): dest=u.path
+        else: dest=assets+Path(u.path).name
+        return f'{key}="{dest}{("#"+u.fragment) if u.fragment else ""}"'
+    s=attr.sub(resolve,s)
+    # Give the main user intents distinct, linkable destinations.
+    s=re.sub(r'href="(?:(?:/)?index\.html)?#downloads"', 'href="/downloads/"',s)
+    s=re.sub(r'href="(?:(?:/)?index\.html)?#buy"', 'href="/buy/"',s)
+    s=s.replace('href="/#downloads"', 'href="/downloads/"').replace('href="/#buy"', 'href="/buy/"')
+    # The EPUB shipped with this exact build is the same short sample.
+    s=s.replace('https://mudgalapurana.com/book/mudgala-purana.epub','/book/mudgala-purana.epub')
+    return s
+
+def editorial(template, route, counterpart=None):
+    s=adapt(read(template),template)
+    if counterpart and not preview:
+        en=route if not route.startswith('/kn/') else counterpart
+        kn_route=route if route.startswith('/kn/') else counterpart
+        links=''.join(f'<link rel="alternate" hreflang="{code}" href="{origin}{url}">' for code,url in [('en',en),('kn',kn_route),('x-default',en)])
+        s=s.replace('</head>',links+'</head>',1)
+    write(route,s)
+
+def section_over(shell, heading, description, main, title=None):
+    shell=re.sub(r'<title>.*?</title>',f'<title>{escape(title or heading)} | Mudgala Purana</title>',shell,count=1,flags=re.S)
+    shell=re.sub(r'<meta name="description"[^>]*>', '', shell)
+    shell=shell.replace('</head>',f'<meta name="description" content="{escape(description,quote=True)}"></head>',1)
+    return re.sub(r'<main id="main".*?</main>', lambda _: f'<main id="main" class="wrap editorial-wrap"><article class="editorial-copy"><h1>{heading}</h1>{main}</article></main>',shell,count=1,flags=re.S)
+
+class Markup(HTMLParser):
+    """Disallow executable/unsupported markup and enforce local verse identifiers."""
+    def __init__(self,text):
+        super().__init__(convert_charrefs=False);self.ids=[];self.links=[];self.feed(text)
+    def handle_starttag(self,tag,attrs):
+        assert tag in ('section','h2','h3','p','a','div','span','hr','br','em','strong','small','article','abbr','footer'),tag
+        for key,val in attrs:
+            assert key in ('class','id','aria-label','tabindex','lang','style','data-meaning-for','href','data-state','data-vishvasa-restoration','data-reading-uncertain','target','rel','title'),key
+            if key=='id': self.ids.append(val)
+            if key=='href':
+                assert re.fullmatch(r'#[\w.-]+',val) or re.fullmatch(r'https://vishvasa\.github\.io/purANam/mudgala-purANam/[\w/-]+/',val),val
+                if val.startswith('#'):self.links.append(val[1:])
+            if key=='style':assert val=='white-space:pre-wrap',val
+paragraph=re.compile(r'<p\b[^>]*(?:lang="sa-Knda"|lang="kn"|class="(?:verse|meaning)")[^>]*>.*?</p>',re.S)
+def get_chapters(k,n):
+    source = (out / f'sanskrit-kannada/khanda-{k}/index.html').read_text()
+    marks = list(re.finditer(r'<section id="ch(\d+)">',source))
+    assert [int(m[1]) for m in marks]==list(range(1,n+1))
+    for j,start in enumerate(marks):
+        end=marks[j+1].start() if j+1<n else source.index('</body>',start.start())
+        body=source[start.start():end].strip().removesuffix('</main>').strip()
+        assert body.endswith('</section>') and not any(t in body.lower() for t in ('private appendix','ಪರಿಶೀಲನಾ ಟಿಪ್ಪಣಿ','review draft','saved for review')), (k,j+1)
+        markup=Markup(body);assert len(markup.ids)==len(set(markup.ids)), (k,j+1)
+        assert all(x in markup.ids for x in markup.links),(k,j+1,set(markup.links)-set(markup.ids))
+        assert paragraph.search(body),(k,j+1)
+        yield j+1,body
+
+def label_options(k,total,selected,kind):
+    return ''.join(f'<option value="{i}"{(" selected" if i==selected else "")}>{kind} {kn(i)}</option>' for i in range(1,total+1))
+def make_reader(k,c,text):
+    route=chapter(k,c)
+    shell=adapt(read('reader.html'),'reader.html')
+    shell=shell.replace('reader-scroll.js','chapter.js')
+    shell=re.sub(r'<div class="review">.*?</div>','',shell,count=1,flags=re.S)
+    shell=re.sub(r'<title>.*?</title>',f'<title>ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)} | ಮುದ್ಗಲ ಪುರಾಣ</title>',shell,count=1)
+    desc=f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}, ಅಧ್ಯಾಯ {kn(c)}. ಕನ್ನಡ ಲಿಪಿಯ ಸಂಸ್ಕೃತ ಶ್ಲೋಕಗಳು ಮತ್ತು ಕನ್ನಡ ಅರ್ಥವನ್ನು ಉಚಿತವಾಗಿ ಓದಿ.'
+    data={'@context':'https://schema.org','@type':'Chapter','name':f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}','position':c,'url':origin+route,'inLanguage':['sa-Knda','kn'],'isPartOf':{'@id':origin+book+'#book'}}
+    head=f'<meta name="description" content="{desc}"><script type="application/ld+json">{json.dumps(data,ensure_ascii=False)}</script>'
+    shell=shell.replace('</head>',head+'</head>',1)
+    shell=shell.replace('class="reader-page"','class="reader-page no-enhancements" data-khanda="'+str(k)+'" data-chapter="'+str(c)+'"')
+    shell=shell.replace('<a class="mast-brand" href="/">','<a class="mast-brand" href="'+book+'">')
+    shell=shell.replace('<a href="#main">ಖಂಡಗಳು</a>',f'<a href="{book}chapters/">ಖಂಡಗಳು</a>')
+    shell=shell.replace('href="https://mudgalapurana.com/sanskrit-kannada/khanda-1/"',f'href="{book}"')
+    for id,n,sel,word in [('khanda-select',9,k,'ಖಂಡ'),('chapter-select',counts[k-1],c,'ಅಧ್ಯಾಯ')]:
+        shell=re.sub(fr'(<select id="{id}"[^>]*>)(</select>)',lambda m:m[1]+label_options(k,n,sel,word)+m[2],shell)
+    title=f'<h1 class="chapter-title">ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}</h1>'
+    # The first existing heading is a redundant generic chapter number. No verse or
+    # meaning node is altered, deleted or rebuilt from PDF extraction.
+    text,n=re.subn(r'(<section id="ch\d+">)<h2>[^<]*</h2>',lambda m:m[1]+title,text,count=1)
+    assert n==1,(k,c)
+    shell=re.sub(r'(<article class="reader-content"[^>]*>).*?(</article>)',lambda m:m[1]+text+m[2],shell,count=1,flags=re.S)
+    p=(k,c-1) if c>1 else (k-1,counts[k-2]) if k>1 else None
+    n=(k,c+1) if c<counts[k-1] else (k+1,1) if k<9 else None
+    def neighbor(item,label,cls=''):
+        return f'<a class="chapter-link {cls}" href="{chapter(*item)}">{label}</a>' if item else '<span aria-hidden="true"></span>'
+    shell=re.sub(r'<div class="chapter-end">.*?</div>',f'<div class="chapter-end">{neighbor(n,"ಮುಂದಿನ ಅಧ್ಯಾಯ")}</div>',shell,count=1,flags=re.S)
+    shell=re.sub(r'<nav class="reader-pagination".*?</nav>',f'<nav class="reader-pagination" aria-label="ಅಧ್ಯಾಯದ ಸಂಚರಣೆ">{neighbor(p,"ಹಿಂದಿನ ಅಧ್ಯಾಯ")}<a class="chapter-index" href="{khanda(k)}">{kn(c)} / {kn(counts[k-1])}</a>{neighbor(n,"ಮುಂದಿನ ಅಧ್ಯಾಯ")}</nav>',shell,count=1,flags=re.S)
+    assert paragraph.findall(shell)==paragraph.findall(text),(k,c,'paragraph mismatch')
+    write(route,shell)
+    return route
+
+if os.environ.get('MUDGALA_PAGES_PREVIEW')=='1':
+    print('GitHub Pages compatibility output unchanged.')
+    raise SystemExit(0)
+assert (out/'_next').is_dir(), 'Run the tested Next export before the redesign.'
+shutil.copytree(site/'redesign/static',out/'redesign-assets',dirs_exist_ok=True)
+source=site/'downloads'/pdf
+assert hashlib.sha256(source.read_bytes()).hexdigest()=='c6a9807cef0e58ccd3ca49e4fd72cb074980b92963ac290573b43472b804752a'
+shutil.copyfile(source,out/'book'/pdf)
+
+# Private review source and legacy quality gates remain intact; the web export
+# for this branch does not serve review artifacts, nor point visitors at them.
+private=out/'kn/mudgala-purana/review'
+if private.exists():shutil.rmtree(private)
+for path in private.parent.glob('review.*'):
+    if path.is_file():path.unlink()
+home=adapt(read('index.html'),'index.html')
+write('/',home)
+editorial('about.html','/about-the-purana/','/kn/about-the-purana/')
+editorial('mission.html','/our-mission/','/kn/our-mission/')
+editorial('kn/about.html','/kn/about-the-purana/','/about-the-purana/')
+editorial('kn/mission.html','/kn/our-mission/','/our-mission/')
+en=adapt(read('about.html'),'about.html')
+kn_shell=adapt(read('kn/about.html'),'kn/about.html')
+edition=adapt(read('kn/index.html'),'kn/index.html')
+cover_ld={'@context':'https://schema.org','@type':'Book','@id':origin+book+'#book','name':'ಮುದ್ಗಲ ಪುರಾಣ','alternateName':'Mudgala Purana Kannada','url':origin+book,'inLanguage':['sa-Knda','kn'],'isAccessibleForFree':True,'image':origin+assets+'ganesha.webp','hasPart':[{'@type':'CreativeWork','name':f'ಖಂಡ {kn(k)}','url':origin+khanda(k)} for k in range(1,10)]}
+edition=edition.replace('</head>',f'<script type="application/ld+json">{json.dumps(cover_ld,ensure_ascii=False)}</script></head>',1)
+edition=edition.replace('</div>\n</div>\n<img', f'</div><p><a href="{book}chapters/">ಎಲ್ಲ ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು</a></p>\n</div>\n<img',1)
+write(book,edition)
+alias=edition.replace('<head>','<head><meta http-equiv="refresh" content="0;url='+book+'">',1)
+# /kn/ remains an existing entry point. Its visible links are usable without JS
+# and canonical metadata points to the single full edition URL.
+write('/kn/',alias)
+aliasfile=file('/kn/')
+aliasfile.write_text(aliasfile.read_text().replace(f'href="{origin}/kn/"',f'href="{origin}{book}"',1))
+sections=re.findall(r'<div class="book-panel" id="(buy|downloads)">(.*?)</div>\s*(?=</section>|<div class="book-panel")',home,re.S)
+for name,inner in sections:
+    inner=re.sub(r'<h2>.*?</h2>','',inner,count=1,flags=re.S)
+    title,desc=('Free Downloads','View and download the complete nine-khanda Kannada PDF. The EPUB sample covers Khanda 1, chapters 1–18.') if name=='downloads' else ('Buy a Printed Copy','Check print availability for the Mudgala Purana or print a copy using the free PDF.')
+    if name=='buy':inner=inner.replace('href="#languages"','href="/#languages"')+'<p><a href="/downloads/">Get the free print-ready PDF</a></p>'
+    write('/'+name+'/',section_over(en,title,desc,inner))
+assert {n for n,_ in sections}=={'buy','downloads'}
+nav=''.join(f'<li><a href="{khanda(k)}">ಖಂಡ {kn(k)} · {kn(n)} ಅಧ್ಯಾಯಗಳು</a></li>' for k,n in enumerate(counts,1))
+write(book+'chapters/',section_over(kn_shell,'ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು','ಮುದ್ಗಲ ಪುರಾಣದ ಒಂಬತ್ತು ಖಂಡಗಳು ಮತ್ತು ೪೨೮ ಅಧ್ಯಾಯಗಳ ಪರಿವಿಡಿ.',f'<ol class="crawlable-list">{nav}</ol>'))
+routes=['/','/about-the-purana/','/our-mission/','/kn/about-the-purana/','/kn/our-mission/','/downloads/','/buy/',book,book+'chapters/',book+'prarambha/']
+for k,n in enumerate(counts,1):
+    entries=''.join(f'<li><a href="{chapter(k,c)}">ಅಧ್ಯಾಯ {kn(c)}</a></li>' for c in range(1,n+1))
+    write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',f'<ol class="crawlable-list">{entries}</ol>'))
+    routes.append(khanda(k));routes.extend(make_reader(k,c,text) for c,text in get_chapters(k,n))
+    print(f'Redesign Khanda {k}: {n} initial-HTML chapters')
+assert len(routes)==len(set(routes))==447
+assert all(file(r).is_file() for r in routes)
+(out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{origin}{p}</loc></url>' for p in routes)+'</urlset>')
+(out/'robots.txt').write_text('User-agent: *\nAllow: /\n'+('' if preview else f'Sitemap: {origin}/sitemap.xml\n'))
+assert 'ಕ್ರಮವು ೩೪ರಿಂದ ನೇರವಾಗಿ ೩೬ಕ್ಕೆ ಸಾಗುತ್ತದೆ' in file(chapter(5,41)).read_text()
+assert not private.exists()
+print(f'PASS: all {sum(counts)} chapter routes, nine khanda routes, PDF and no private review export.')
+
+class Audit(HTMLParser):
+    def __init__(self,s):
+        super().__init__();self.refs=[];self.ids=set();self.h1=0;self.page_lang=None;self.noindex=False;self.feed(s)
+    def handle_starttag(self,t,attrs):
+        a=dict(attrs)
+        if t=='h1':self.h1+=1
+        if t=='html':self.page_lang=a.get('lang')
+        if 'id' in a:self.ids.add(a['id'])
+        if t=='meta' and a.get('name')=='robots':self.noindex='noindex' in a.get('content','')
+        for k in ('href','src'):
+            if k in a:self.refs.append(a[k])
+aliases={r:Audit(file(r).read_text()) for r in routes if r != book+'prarambha/'}
+for route,audit in aliases.items():
+    assert audit.h1==1 and audit.page_lang in ('kn','en') and audit.noindex==preview, route
+    for link in audit.refs:
+        url=urlsplit(urljoin(origin+route,link))
+        if url.netloc!=urlsplit(origin).netloc:continue
+        target=file(url.path) if url.path.endswith('/') else out/url.path.lstrip('/')
+        assert target.is_file(),(route,link)
+        if url.fragment and url.path in aliases:assert url.fragment in aliases[url.path].ids,(route,link)
+print(f'PASS: {len(aliases)} semantic pages, local assets, links and verse fragments validated.')
