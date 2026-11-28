@@ -3,7 +3,7 @@ from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin
-import hashlib, json, os, re, shutil
+import hashlib, json, os, re, shutil, runpy
 
 site = Path(__file__).resolve().parents[1]
 out = site / 'out'
@@ -24,11 +24,11 @@ def write(route, s):
     target = file(route)
     target.parent.mkdir(parents=True, exist_ok=True)
     # Overwritten legacy Next client navigation data does not describe redesigned documents.
-    for old in target.parent.glob('index*.txt'): old.unlink()
+    for old in target.parent.glob('index*.txt'): old.unlink(missing_ok=True)
     s = re.sub(r'<meta name="robots"[^>]*>', '', s)
     robots = '<meta name="robots" content="noindex,nofollow">' if preview else ''
     canonical = f'<link rel="canonical" href="{origin}{route}">'
-    target.write_text(s.replace('</head>', robots + canonical + '</head>', 1), encoding='utf-8')
+    target.write_text(s.replace('</head>', robots + canonical + '<link rel="icon" type="image/svg+xml" href="/redesign-assets/ganesha-mark.svg"></head>', 1), encoding='utf-8')
 
 mapping = {
     '/index.html':'/', '/reader.html':book+'chapters/', '/about.html':'/about-the-purana/',
@@ -51,7 +51,7 @@ def adapt(s, template):
     s=re.sub(r'href="(?:(?:/)?index\.html)?#downloads"', 'href="/downloads/"',s)
     s=re.sub(r'href="(?:(?:/)?index\.html)?#buy"', 'href="/buy/"',s)
     s=s.replace('href="/#downloads"', 'href="/downloads/"').replace('href="/#buy"', 'href="/buy/"')
-    # The EPUB shipped with this exact build is the same short sample.
+    # Point both language pages at the full text-only EPUB exported below.
     s=s.replace('https://mudgalapurana.com/book/mudgala-purana.epub','/book/mudgala-purana.epub')
     return s
 
@@ -168,21 +168,49 @@ aliasfile.write_text(aliasfile.read_text().replace(f'href="{origin}/kn/"',f'href
 sections=re.findall(r'<div class="book-panel" id="(buy|downloads)">(.*?)</div>\s*(?=</section>|<div class="book-panel")',home,re.S)
 for name,inner in sections:
     inner=re.sub(r'<h2>.*?</h2>','',inner,count=1,flags=re.S)
-    title,desc=('Free Downloads','View and download the complete nine-khanda Kannada PDF. The EPUB sample covers Khanda 1, chapters 1–18.') if name=='downloads' else ('Buy a Printed Copy','Check print availability for the Mudgala Purana or print a copy using the free PDF.')
+    title,desc=('Free Downloads','Read or download all nine khandas of the Kannada edition as a PDF or EPUB.') if name=='downloads' else ('Buy a Printed Copy','Check print availability for the Mudgala Purana or print a copy using the free PDF.')
     if name=='buy':inner=inner.replace('href="#languages"','href="/#languages"')+'<p><a href="/downloads/">Get the free print-ready PDF</a></p>'
     write('/'+name+'/',section_over(en,title,desc,inner))
 assert {n for n,_ in sections}=={'buy','downloads'}
 nav=''.join(f'<li><a href="{khanda(k)}">ಖಂಡ {kn(k)} · {kn(n)} ಅಧ್ಯಾಯಗಳು</a></li>' for k,n in enumerate(counts,1))
 write(book+'chapters/',section_over(kn_shell,'ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು','ಮುದ್ಗಲ ಪುರಾಣದ ಒಂಬತ್ತು ಖಂಡಗಳು ಮತ್ತು ೪೨೮ ಅಧ್ಯಾಯಗಳ ಪರಿವಿಡಿ.',f'<ol class="crawlable-list">{nav}</ol>'))
+epub_chapters=[]
 routes=['/','/about-the-purana/','/our-mission/','/kn/about-the-purana/','/kn/our-mission/','/downloads/','/buy/',book,book+'chapters/',book+'prarambha/']
 for k,n in enumerate(counts,1):
     entries=''.join(f'<li><a href="{chapter(k,c)}">ಅಧ್ಯಾಯ {kn(c)}</a></li>' for c in range(1,n+1))
     write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',f'<ol class="crawlable-list">{entries}</ol>'))
-    routes.append(khanda(k));routes.extend(make_reader(k,c,text) for c,text in get_chapters(k,n))
+    routes.append(khanda(k))
+    for c,text in get_chapters(k,n):
+        routes.append(make_reader(k,c,text))
+        epub_chapters.append((k,c,f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}',text))
     print(f'Redesign Khanda {k}: {n} initial-HTML chapters')
 assert len(routes)==len(set(routes))==447
 assert all(file(r).is_file() for r in routes)
 (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{origin}{p}</loc></url>' for p in routes)+'</urlset>')
+
+# Safe public front matter and redirects preserve entry points without serving
+# the older facsimiles, artwork, or partial files. Tracked originals are untouched.
+credits='<p>ಕನ್ನಡ ಲಿಪಿಯಲ್ಲಿ ಸಂಸ್ಕೃತ ಶ್ಲೋಕಗಳು ಮತ್ತು ಕನ್ನಡ ಅರ್ಥವನ್ನು ಒಳಗೊಂಡ ಉಚಿತ ಆವೃತ್ತಿ.</p><p><a href="https://archive.org/details/mudgala-puranam-mv-mahasabde-1976-nsp">೧೯೭೬ರ ಮುದ್ರಿತ ಸಂಸ್ಕೃತ ಆವೃತ್ತಿ</a> · <a href="https://vishvasa.github.io/purANam/mudgala-purANam/">ವಿಶ್ವಾಸ ಸಂಸ್ಕೃತ ಪಾಠ</a></p><p><a href="/kn/mudgala-purana/chapters/">ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು</a></p>'
+front=section_over(kn_shell,'ಆರಂಭಿಕ ಪುಟಗಳು','ಮುದ್ಗಲ ಪುರಾಣದ ಕನ್ನಡ ಆವೃತ್ತಿಯ ಪರಿಚಯ ಮತ್ತು ಸಂಸ್ಕೃತ ಪಾಠದ ಉಲ್ಲೇಖಗಳು.',credits)
+write(book+'prarambha/',front)
+def legacy(old,new):
+    shell=section_over(kn_shell,'ಮುದ್ಗಲ ಪುರಾಣ','ಮುದ್ಗಲ ಪುರಾಣದ ಕನ್ನಡ ಆವೃತ್ತಿಗೆ ನೇರ ಕೊಂಡಿ.',f'<p><a href="{new}">ಓದನ್ನು ತೆರೆಯಿರಿ</a></p>')
+    shell=shell.replace('<head>',f'<head><meta http-equiv="refresh" content="0;url={new}">',1)
+    write(old,shell)
+    target=file(old)
+    target.write_text(target.read_text().replace(f'href="{origin}{old}"',f'href="{origin}{new}"',1))
+legacy('/prarambha/',book+'prarambha/')
+for c in range(1,19):legacy(f'/khanda-1/{c}/',chapter(1,c))
+for n in ('source-pages','frontmatter','library'):
+    path=out/'book/assets'/n
+    if path.exists():shutil.rmtree(path)
+for p in (out/'book/assets').glob('*.png'):p.unlink()
+for p in (out/'book').glob('*-partial.*'):p.unlink()
+font=out/'book/assets/fonts/TiroKannada-Regular.woff2'
+license_path=out/'book/assets/fonts/TiroKannada-OFL.txt'
+runpy.run_path(str(site/'scripts'/'reading-epub.py'))['build_epub'](out/'book/mudgala-purana.epub',epub_chapters,font,license_path)
+assert not any((out/'book/assets').glob('source-pages/*'))
+
 (out/'robots.txt').write_text('User-agent: *\nAllow: /\n'+('' if preview else f'Sitemap: {origin}/sitemap.xml\n'))
 assert 'ಕ್ರಮವು ೩೪ರಿಂದ ನೇರವಾಗಿ ೩೬ಕ್ಕೆ ಸಾಗುತ್ತದೆ' in file(chapter(5,41)).read_text()
 assert not private.exists()
@@ -199,7 +227,7 @@ class Audit(HTMLParser):
         if t=='meta' and a.get('name')=='robots':self.noindex='noindex' in a.get('content','')
         for k in ('href','src'):
             if k in a:self.refs.append(a[k])
-aliases={r:Audit(file(r).read_text()) for r in routes if r != book+'prarambha/'}
+aliases={r:Audit(file(r).read_text()) for r in routes}
 for route,audit in aliases.items():
     assert audit.h1==1 and audit.page_lang in ('kn','en') and audit.noindex==preview, route
     for link in audit.refs:

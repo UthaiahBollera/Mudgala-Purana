@@ -104,3 +104,18 @@
  .library .mast-inner {min-height:58px}
 }
 @media(forced-colors:active){.masthead :is(a,summary):focus-visible{outline-color:Highlight}}
+
+/* Approved calligraphic mark with the navy ground used in the mockup. */
+.masthead {background:var(--mast-navy);border-bottom-color:#31475e}
+.masthead .mast-brand,.masthead .mast-nav>a:not(.mast-read),.masthead .mast-desktop a,.masthead .mast-more summary {color:var(--mast-light)}
+.masthead .mast-brand small {color:#dce3ea}
+.masthead .mast-icon {display:grid;place-items:center}
+.masthead .mast-icon img {width:100%;height:100%;object-fit:contain}
+.masthead .mast-nav .mast-read {background:var(--mast-accent);border-color:var(--mast-accent);color:var(--mast-navy)}
+.masthead .mast-nav .mast-read:hover {background:#f6e0b2;border-color:#f6e0b2}
+.masthead .mast-nav>a:not(.mast-read):hover,.masthead .mast-desktop a:hover {color:var(--mast-accent)}
+.masthead .mast-more summary {border-color:#91a0ad}
+.masthead .mast-more[open] summary {background:#263d54}
+.masthead :is(a,summary):focus-visible {outline-color:#fff}
+.masthead .mast-menu a:focus-visible {outline-color:var(--focus)}
+@media(forced-colors:active){.masthead :is(a,summary):focus-visible,.masthead .mast-menu a:focus-visible{outline-color:Highlight}}
