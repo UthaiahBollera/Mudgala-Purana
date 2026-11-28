@@ -4,6 +4,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin
 import hashlib, json, os, re, shutil, runpy
+import content_api
 
 site = Path(__file__).resolve().parents[1]
 out = site / 'out'
@@ -174,13 +175,18 @@ for name,inner in sections:
 assert {n for n,_ in sections}=={'buy','downloads'}
 nav=''.join(f'<li><a href="{khanda(k)}">ಖಂಡ {kn(k)} · {kn(n)} ಅಧ್ಯಾಯಗಳು</a></li>' for k,n in enumerate(counts,1))
 write(book+'chapters/',section_over(kn_shell,'ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು','ಮುದ್ಗಲ ಪುರಾಣದ ಒಂಬತ್ತು ಖಂಡಗಳು ಮತ್ತು ೪೨೮ ಅಧ್ಯಾಯಗಳ ಪರಿವಿಡಿ.',f'<ol class="crawlable-list">{nav}</ol>'))
+# The Next.js postbuild publishes the JSON contract first, then renders the
+# indexable web reader and EPUB from those exact same versioned chapter files.
+content_api.build(out, counts, get_chapters)
+shutil.copyfile(site / 'docs/content-api.openapi.json', out / 'api/v1/openapi.json')
 epub_chapters=[]
 routes=['/','/about-the-purana/','/our-mission/','/kn/about-the-purana/','/kn/our-mission/','/downloads/','/buy/',book,book+'chapters/',book+'prarambha/']
 for k,n in enumerate(counts,1):
     entries=''.join(f'<li><a href="{chapter(k,c)}">ಅಧ್ಯಾಯ {kn(c)}</a></li>' for c in range(1,n+1))
     write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',f'<ol class="crawlable-list">{entries}</ol>'))
     routes.append(khanda(k))
-    for c,text in get_chapters(k,n):
+    for c in range(1,n+1):
+        text = content_api.load(out,k,c)['readerHtml']
         routes.append(make_reader(k,c,text))
         epub_chapters.append((k,c,f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}',text))
     print(f'Redesign Khanda {k}: {n} initial-HTML chapters')

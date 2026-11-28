@@ -1,0 +1,752 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Mudgala Purana Content API",
+    "version": "1.0.0",
+    "description": "Read-only public reading edition. A snapshot is identified by contentRevision."
+  },
+  "paths": {
+    "/api/v1/catalog.json": {
+      "get": {
+        "operationId": "getCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Versioned snapshot data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource or edition does not exist. The static host may return HTML."
+          }
+        }
+      }
+    },
+    "/api/v1/editions/{edition}.json": {
+      "get": {
+        "operationId": "getEdition",
+        "parameters": [
+          {
+            "name": "edition",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kn"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versioned snapshot data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource or edition does not exist. The static host may return HTML."
+          }
+        }
+      }
+    },
+    "/api/v1/editions/{edition}/khandas/{khanda}.json": {
+      "get": {
+        "operationId": "getKhanda",
+        "parameters": [
+          {
+            "name": "edition",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kn"
+              ]
+            }
+          },
+          {
+            "name": "khanda",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versioned snapshot data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Khanda"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource or edition does not exist. The static host may return HTML."
+          }
+        }
+      }
+    },
+    "/api/v1/editions/{edition}/khandas/{khanda}/chapters/{chapter}.json": {
+      "get": {
+        "operationId": "getChapter",
+        "parameters": [
+          {
+            "name": "edition",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kn"
+              ]
+            }
+          },
+          {
+            "name": "khanda",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "chapter",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versioned snapshot data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chapter"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource or edition does not exist. The static host may return HTML."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Catalog": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "const": 1
+          },
+          "contentRevision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "editions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "webUrl": {
+                  "type": "string",
+                  "pattern": "^/"
+                },
+                "apiUrl": {
+                  "type": "string",
+                  "pattern": "^/"
+                },
+                "languages": {
+                  "type": "object",
+                  "properties": {
+                    "sanskrit": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "translations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sanskrit",
+                    "translations"
+                  ]
+                },
+                "khandaCount": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "chapterCount": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "verseCountsByStatus": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "required": [
+                "code",
+                "title",
+                "webUrl",
+                "apiUrl",
+                "languages",
+                "khandaCount",
+                "chapterCount",
+                "verseCountsByStatus"
+              ]
+            }
+          }
+        },
+        "required": [
+          "apiVersion",
+          "contentRevision",
+          "title",
+          "editions"
+        ]
+      },
+      "Edition": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "const": 1
+          },
+          "contentRevision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "webUrl": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "apiUrl": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "languages": {
+            "type": "object",
+            "properties": {
+              "sanskrit": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "translations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "sanskrit",
+              "translations"
+            ]
+          },
+          "khandaCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "chapterCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "verseCountsByStatus": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "khandas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "chapterCount": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "apiUrl": {
+                  "type": "string",
+                  "pattern": "^/"
+                },
+                "webUrl": {
+                  "type": "string",
+                  "pattern": "^/"
+                }
+              },
+              "required": [
+                "number",
+                "chapterCount",
+                "apiUrl",
+                "webUrl"
+              ]
+            }
+          },
+          "downloads": {
+            "type": "object",
+            "properties": {
+              "pdf": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "epub": {
+                "type": "string",
+                "pattern": "^/"
+              }
+            },
+            "required": [
+              "pdf",
+              "epub"
+            ]
+          }
+        },
+        "required": [
+          "apiVersion",
+          "contentRevision",
+          "edition",
+          "code",
+          "title",
+          "webUrl",
+          "apiUrl",
+          "languages",
+          "khandaCount",
+          "chapterCount",
+          "verseCountsByStatus",
+          "khandas",
+          "downloads"
+        ]
+      },
+      "Khanda": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "const": 1
+          },
+          "contentRevision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "chapterCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "apiUrl": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "webUrl": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "apiUrl": {
+                  "type": "string",
+                  "pattern": "^/"
+                },
+                "webUrl": {
+                  "type": "string",
+                  "pattern": "^/"
+                },
+                "verseCount": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "apiUrl",
+                "webUrl",
+                "verseCount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "apiVersion",
+          "contentRevision",
+          "edition",
+          "number",
+          "chapterCount",
+          "apiUrl",
+          "webUrl",
+          "chapters"
+        ]
+      },
+      "ChapterLink": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "apiUrl": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "webUrl": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "apiUrl",
+          "webUrl"
+        ]
+      },
+      "Verse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "anchor": {
+            "type": "string"
+          },
+          "webUrl": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "status": {
+            "enum": [
+              "text",
+              "sourceGap",
+              "textUnavailable"
+            ]
+          },
+          "sanskrit": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "object",
+            "properties": {
+              "language": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "language",
+              "text"
+            ]
+          },
+          "sanskritReadingUncertain": {
+            "type": "boolean"
+          },
+          "translationReadingUncertain": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "anchor",
+          "webUrl",
+          "status",
+          "sanskrit",
+          "translations"
+        ]
+      },
+      "Chapter": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "const": 1
+          },
+          "contentRevision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "apiUrl": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "webUrl": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "khanda": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "languages": {
+            "type": "object",
+            "properties": {
+              "sanskrit": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "translations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "sanskrit",
+              "translations"
+            ]
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChapterLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChapterLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Verse"
+            }
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "verse"
+                    },
+                    "verseId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "verseId"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "verseGroup"
+                    },
+                    "anchor": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "verseIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "anchor",
+                    "label",
+                    "verseIds"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "sourceNote",
+                        "invocation",
+                        "colophon"
+                      ]
+                    },
+                    "anchor": {
+                      "type": "string"
+                    },
+                    "paragraphs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "language": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "const": "heading"
+                          },
+                          "links": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "url": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "label"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "paragraphs"
+                  ]
+                }
+              ]
+            }
+          },
+          "readerHtml": {
+            "type": "string",
+            "description": "Web compatibility only. Use verses and blocks in native apps."
+          }
+        },
+        "required": [
+          "apiVersion",
+          "contentRevision",
+          "edition",
+          "id",
+          "number",
+          "apiUrl",
+          "webUrl",
+          "khanda",
+          "languages",
+          "previous",
+          "next",
+          "verses",
+          "blocks",
+          "readerHtml"
+        ]
+      }
+    }
+  }
+}

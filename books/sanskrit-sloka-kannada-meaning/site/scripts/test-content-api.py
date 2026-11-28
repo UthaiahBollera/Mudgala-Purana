@@ -1,0 +1,62 @@
+"""Checks the final deployable output, not the earlier pilot's fixture data."""
+import json
+import re
+from pathlib import Path
+from collections import Counter
+from html import unescape
+import hashlib
+import gzip
+
+site = Path(__file__).resolve().parents[1]
+out = site / 'out'
+base = '/api/v1'
+def get(path):
+    assert path.startswith('/')
+    return json.loads((out / path[1:]).read_text(encoding='utf-8'))
+
+catalog = get(base + '/catalog.json')
+assert catalog['apiVersion'] == 1 and len(catalog['editions']) == 1
+rev = catalog['contentRevision']
+assert re.fullmatch(r'[a-f0-9]{64}', rev)
+edition = get(catalog['editions'][0]['apiUrl'])
+assert edition['languages'] == {'sanskrit': ['sa-Knda'], 'translations': ['kn']}
+assert edition['contentRevision'] == rev
+assert [k['chapterCount'] for k in edition['khandas']] == [54,74,51,52,45,45,16,50,41]
+assert edition['khandaCount'] == 9 and edition['chapterCount'] == 428
+assert hashlib.sha256((out / edition['downloads']['pdf'][1:]).read_bytes()).hexdigest() == 'c6a9807cef0e58ccd3ca49e4fd72cb074980b92963ac290573b43472b804752a'
+assert get(base + '/openapi.json')['openapi'] == '3.1.0'
+assert not (out / 'api/v1/editions/en.json').exists()
+assert len(list((out / 'api/v1').rglob('*.json'))) == 440
+locations, seen, statuses, size = [], set(), Counter(), []
+for k in edition['khandas']:
+    index = get(k['apiUrl'])
+    assert index['contentRevision'] == rev and len(index['chapters']) == k['chapterCount']
+    for item in index['chapters']:
+        locations.append(item)
+for i, entry in enumerate(locations):
+    doc = get(entry['apiUrl'])
+    assert doc['contentRevision'] == rev and doc['apiVersion'] == 1 and doc['id'] == entry['id']
+    assert doc['apiUrl'] == entry['apiUrl'] and doc['webUrl'] == entry['webUrl']
+    assert (doc['previous']['id'] if doc['previous'] else None) == (locations[i-1]['id'] if i else None)
+    assert (doc['next']['id'] if doc['next'] else None) == (locations[i+1]['id'] if i+1 < len(locations) else None)
+    html = doc['readerHtml']
+    assert not re.search(r'<(?:details|script)\b|data-state=|private appendix|saved for review|ಪರಿಶೀಲನಾ ಟಿಪ್ಪಣಿ', html, re.I)
+    page = (out / doc['webUrl'].strip('/') / 'index.html').read_text()
+    body = re.sub(r'(<section id="ch\d+">)<h2>[^<]*</h2>', r'\1' + re.search(r'<h1 class="chapter-title">.*?</h1>', page)[0], html, count=1)
+    assert body in page
+    assert entry['verseCount'] == sum(v['status']=='text' for v in doc['verses'])
+    assert sum('kn' in v['translations'] for v in doc['verses']) == entry['verseCount']
+    for v in doc['verses']:
+        assert v['id'] not in seen and f'id="{v["anchor"]}"' in page
+        seen.add(v['id'])
+        statuses[v['status']] += 1
+        if v['status'] == 'text':
+            assert set(v['sanskrit']) == {'sa-Knda'} and v['sanskrit']['sa-Knda'] in unescape(html)
+            assert set(v['translations']) == {'kn'} and v['translations']['kn'] in unescape(html)
+        else:
+            assert v['id'] == '5.41.35' and v['status'] == 'sourceGap'
+            assert not v['sanskrit'] and not v['translations'] and '೩೪ರಿಂದ ನೇರವಾಗಿ ೩೬ಕ್ಕೆ' in v['note']['text']
+    size.append(len(gzip.compress((out / doc['apiUrl'][1:]).read_bytes())))
+assert dict(statuses) == edition['verseCountsByStatus'] == {'text':23143,'sourceGap':1}
+print(f'PASS: 440 public API files, {len(locations)} matching web chapters, {len(seen)} stable references; '
+      f'chapter payload {min(size):,}–{max(size):,} bytes gzipped')
