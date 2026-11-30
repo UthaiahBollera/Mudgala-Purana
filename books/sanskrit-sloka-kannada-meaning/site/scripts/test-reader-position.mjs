@@ -22,6 +22,31 @@ try {
     await page.setViewport({width,height,hasTouch:width<600});
     await go('khanda-1/1/#verse-12');
     await verse(12);
+    const roles=()=>page.evaluate(()=>{
+      const verse=document.querySelector('.review-sloka>p[lang="sa-Knda"]');
+      const wrap=document.querySelector('.review-meaning');
+      const meaning=wrap.querySelector('p');
+      const v=getComputedStyle(verse), m=getComputedStyle(meaning), w=getComputedStyle(wrap);
+      return {differentInk:v.color!==m.color,readableType:parseFloat(v.fontSize)>parseFloat(m.fontSize)&&parseFloat(m.fontSize)>=16,
+        translationBackground:w.backgroundColor,label:getComputedStyle(wrap.querySelector('h3')).display,edge:w.borderInlineStartWidth};
+    });
+    const expectedRoles={differentInk:true,readableType:true,translationBackground:'rgb(238, 243, 248)',label:'block',edge:'3px'};
+    assert.deepEqual(await roles(),expectedRoles);
+    await page.click('#reader-focus-toggle');
+    await verse(12);
+    assert.deepEqual(await roles(),expectedRoles,'translation also needs clear visual distinction in grouped Focus mode');
+    if(width===390&&process.env.READER_MEANING_SCREENSHOT){
+      await page.$eval('.review-meaning [data-meaning-for="kh01-ch001-v011"]',el=>{
+        const pane=document.querySelector('#reader-scroll');
+        pane.scrollTop+=el.getBoundingClientRect().top-pane.getBoundingClientRect().top-180;
+      });
+      await page.evaluate(()=>document.fonts.ready);
+      await page.screenshot({path:process.env.READER_MEANING_SCREENSHOT});
+      await page.$eval('#verse-12',el=>el.scrollIntoView({block:'start'}));
+      await verse(12);
+    }
+    await page.click('#reader-focus-toggle');
+    await verse(12);
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
     const line = () => page.$eval('[data-reader-context]', el => el.getBoundingClientRect().top);

@@ -74,3 +74,32 @@
   .reader-context-actions{margin-inline-start:auto}
   .reader-context .copy-verse-link,#reader-focus-toggle{padding-inline:5px}
 }
+
+/* Kannada script is shared by both readings, so distinguish their roles
+   with a label, typography, and a consistent, compact translation inset. */
+#chapter-content :is(.review-sloka,article[id]) > :is(p[lang="sa-Knda"],p.verse){
+  color:#172940;font-size:1.07em;line-height:1.85;font-weight:400;
+}
+#chapter-content :is(.review-meaning,p.meaning){
+  color:#26374a;background:#eef3f8;border:0;border-inline-start:3px solid #667e98;
+  border-radius:0 4px 4px 0;padding:8px 11px;
+}
+#chapter-content :is(.review-meaning p,p.meaning){
+  color:#26374a;font-size:.97em;line-height:1.72;
+}
+#chapter-content .review-meaning h3,#chapter-content p.meaning .num{
+  color:#1c3653;font-size:.84em;font-weight:700;
+}
+#chapter-content .review-meaning h3{
+  display:block;margin:0 0 .25em;
+}
+#chapter-content .review-meaning p:last-child,#chapter-content .review-meaning p:only-child{
+  margin-bottom:0;
+}
+#chapter-content .review-meaning + .review-meaning,#chapter-content .packed-meanings > p.meaning + p.meaning{
+  margin-top:8px;
+}
+.reader-focus #chapter-content :is(.review-meaning,p.meaning){padding:7px 10px}
+@media(forced-colors:active){
+  #chapter-content :is(.review-meaning,p.meaning){border-inline-start-color:CanvasText}
+}
