@@ -10,8 +10,12 @@ import {collect,origin} from '../lib/analytics-collection.mjs';
 const code=await readFile(new URL('../redesign/static/reader-analytics.js',import.meta.url),'utf8');
 const seen=[],network=[];
 const path='/downloads/';
-const html=`<!doctype html><meta charset="utf-8"><aside data-analytics-preference="${path}" hidden>
-  <details><summary>Analytics settings</summary><button aria-pressed="false">Optional analytics</button></details></aside>
+const css=await readFile(new URL('../redesign/static/reader-analytics.css',import.meta.url),'utf8');
+const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style>
+  <main id="main"><h1>Downloads</h1></main><footer></footer><aside data-analytics-preference="${path}" hidden>
+  <section id="cookie-banner" class="cookie-banner" hidden><div><h2 id="cookie-heading" tabindex="-1">Cookies</h2><p>Optional analytics cookies.</p><details><summary>Cookie details</summary><p>Google Analytics measures reading and downloads if accepted.</p></details></div>
+  <div class="cookie-actions"><button data-cookie-choice="1">Accept</button><button data-cookie-choice="0">Reject</button></div></section>
+  <button data-cookie-settings aria-controls="cookie-banner" aria-expanded="false">Cookie settings</button></aside>
   <a id="pdf" href="/book/mudgala-purana-nine-khandas-kannada.pdf" target="_blank">PDF</a>
   <a id="epub" href="/book/mudgala-purana.epub" target="_blank">EPUB</a>
   <a id="other" href="#search">Other</a><script src="/reader-analytics.js"></script>
@@ -50,13 +54,24 @@ try {
   page.setDefaultTimeout(6000);
   await page.evaluateOnNewDocument(()=>{window.replies=[];const fetcher=window.fetch;window.fetch=async(...args)=>{const r=await fetcher(...args);window.replies.push(r.status);return r;};});
   await page.goto(origin+path+'?search=must-not-leave#private-token',{waitUntil:'domcontentloaded',timeout:8000});
-  await page.waitForSelector('summary');
-    assert.equal(network.length,0);
+  await page.setViewport({width:320,height:568,isMobile:true});
+  await page.waitForSelector('#cookie-banner',{visible:true});
+  assert.equal(network.length,0);
   assert.equal(await page.evaluate(()=>localStorage.length),0);
-  await page.click('#other');   const pressed=()=>page.$eval('button',b=>b.getAttribute('aria-pressed'));
-  assert.equal(await pressed(),'false');
-  await page.click('summary');   await page.click('button');   await page.waitForFunction(()=>window.replies.length===1,{timeout:4000}).catch(error=>{console.error(network);throw error;});
-  assert.equal(await pressed(),'true');
+  assert.equal(await page.$eval('#cookie-banner',b=>b.getBoundingClientRect().right<=innerWidth),true);
+  const settings='[data-cookie-settings]', accept='[data-cookie-choice="1"]', reject='[data-cookie-choice="0"]';
+  await page.click(reject);
+  await page.waitForSelector('#cookie-banner',{hidden:true});
+  await page.reload();
+  assert.equal(await page.$eval('#cookie-banner',b=>b.hidden),true);
+  assert.equal(network.length,0);
+  await page.click(settings);
+  assert.equal(await page.$eval('#cookie-heading',h=>document.activeElement===h),true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.$eval('#cookie-banner',b=>b.hidden),true);
+  await page.click(settings);
+  await page.click(accept);
+  await page.waitForFunction(()=>window.replies.length===1,{timeout:4000});
   assert.deepEqual(await page.evaluate(()=>window.replies),[204],JSON.stringify(network));
   await page.click('#pdf');   await page.click('#epub');   await page.waitForFunction(()=>window.replies.length===3,{timeout:4000});
   assert.deepEqual(await page.evaluate(()=>window.replies),[204,204,204]);
@@ -67,14 +82,15 @@ try {
     assert.equal(body.path,path);
     assert.ok(!JSON.stringify(body).includes('private'));
   }
-  await page.click('button');
-  assert.equal(await pressed(),'false');
+  await page.click(settings);
+  await page.click(reject);
   await page.click('#pdf');
   assert.equal(await page.evaluate(()=>localStorage.length),0);
   await page.reload();
+  assert.equal(await page.$eval('#cookie-banner',b=>b.hidden),true);
   assert.equal(network.length,3);
   await page.goto('https://preview.vercel.app'+path);
   assert.equal(await page.$eval('aside',a=>a.hidden),true);
   assert.equal(network.length,3);
-  console.log('PASS: browser opt-in, canonical page, both file formats, revocation, no referrer and no preview events.');
+  console.log('PASS: mobile banner, remembered rejection, settings focus, acceptance, both file formats, revocation, and no preview events.');
 } finally {await client?.close();server.closeAllConnections();server.close();await rm(dir,{recursive:true,force:true});}

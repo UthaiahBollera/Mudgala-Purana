@@ -34,13 +34,23 @@ def write(route, s):
     analytics = not preview and bool(os.getenv('MUDGALA_GA4_API_SECRET')) and '<meta http-equiv="refresh"' not in s
     if analytics:
         kannada = route.startswith('/kn/')
-        settings, label, info = ('ವಿಶ್ಲೇಷಣೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು', 'ಐಚ್ಛಿಕ ವಿಶ್ಲೇಷಣೆ', 'ನೀವು ಅನುಮತಿಸಿದರೆ, Google Analytics ಮೂಲಕ ಓದಿದ ಸಾರ್ವಜನಿಕ ಪುಟಗಳು ಮತ್ತು PDF ಅಥವಾ EPUB ಕೊಂಡಿಗಳ ಕ್ಲಿಕ್‌ಗಳನ್ನು ಮಾತ್ರ ಎಣಿಸುತ್ತೇವೆ. ಜಾಹೀರಾತುಗಳಿಲ್ಲ. ಅನುಮತಿಯನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಹಿಂಪಡೆಯಬಹುದು.') if kannada else ('Analytics settings', 'Optional analytics', 'If you opt in, we use Google Analytics to count public page views and clicks on PDF or EPUB links. We do not send search terms or referring pages or use this for advertising. You can turn it off at any time.')
-        s = s.replace('</head>', f'<link rel="stylesheet" href="{assets}reader-analytics.css"><script defer src="{assets}reader-analytics.js"></script></head>', 1)
-        panel = f'<aside class="analytics-preference" data-analytics-preference="{route}" hidden><details><summary>{settings}</summary><p id="analytics-explanation">{info}</p><button type="button" aria-pressed="false" aria-describedby="analytics-explanation">{label}</button></details></aside>'
-        if '<main ' in s:
-            s = s.replace('<main ', panel+'<main ', 1)
+        if kannada:
+            title, settings, accept, reject, more = 'ಕುಕೀಗಳು', 'ಕುಕೀ ಸೆಟ್ಟಿಂಗ್‌ಗಳು', 'ಸ್ವೀಕರಿಸಿ', 'ತಿರಸ್ಕರಿಸಿ', 'ಹೆಚ್ಚಿನ ಮಾಹಿತಿ'
+            intro = 'ಜಾಲತಾಣದ ಬಳಕೆಯನ್ನು ತಿಳಿಯಲು ಐಚ್ಛಿಕ ವಿಶ್ಲೇಷಣಾ ಕುಕೀಗಳನ್ನು ಬಳಸುತ್ತೇವೆ.'
+            info = 'ನೀವು ಸ್ವೀಕರಿಸಿದರೆ, Google Analytics ಮೂಲಕ ಪುಟ ವೀಕ್ಷಣೆಗಳು ಮತ್ತು PDF ಅಥವಾ EPUB ಕೊಂಡಿಗಳ ಕ್ಲಿಕ್‌ಗಳನ್ನು ಎಣಿಸುತ್ತೇವೆ. ಇದನ್ನು ಜಾಹೀರಾತಿಗಾಗಿ ಬಳಸುವುದಿಲ್ಲ. ಕುಕೀ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ನಿಮ್ಮ ಆಯ್ಕೆಯನ್ನು ಬದಲಾಯಿಸಬಹುದು.'
         else:
-            s = s.replace('</body>', panel+'</body>', 1)
+            title, settings, accept, reject, more = 'Cookies', 'Cookie settings', 'Accept', 'Reject', 'Cookie details'
+            intro = 'We use optional analytics cookies to understand how the site is used.'
+            info = 'Google Analytics measures page views and PDF or EPUB link clicks if you accept. No advertising. You can change your choice in Cookie settings.'
+        s = s.replace('</head>', f'<link rel="stylesheet" href="{assets}reader-analytics.css"><script defer src="{assets}reader-analytics.js"></script></head>', 1)
+        panel = (f'<aside class="analytics-preference" data-analytics-preference="{route}" hidden>'
+                 f'<section id="cookie-banner" role="region" aria-labelledby="cookie-heading" class="cookie-banner" hidden>'
+                 f'<div class="cookie-copy"><h2 id="cookie-heading" tabindex="-1">{title}</h2><p>{intro}</p>'
+                 f'<details><summary>{more}</summary><p>{info}</p></details></div>'
+                 f'<div class="cookie-actions"><button type="button" data-cookie-choice="1">{accept}</button>'
+                 f'<button type="button" data-cookie-choice="0">{reject}</button></div></section>'
+                 f'<button type="button" class="cookie-settings" data-cookie-settings aria-controls="cookie-banner" aria-expanded="false">{settings}</button></aside>')
+        s = s.replace('</body>', panel+'</body>', 1)
     target.write_text(s.replace('</head>', robots + canonical + '<link rel="icon" type="image/svg+xml" href="/redesign-assets/ganesha-mark.svg"></head>', 1), encoding='utf-8')
 
 mapping = {

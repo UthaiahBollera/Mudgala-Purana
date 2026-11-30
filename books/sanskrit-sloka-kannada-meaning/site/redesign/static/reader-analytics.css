@@ -1,6 +1,45 @@
-.analytics-preference { margin: 1.25rem auto; max-width: 65rem; padding: 0 1rem; font-size: .9rem; color: inherit; }
-.analytics-preference summary { cursor: pointer; width: fit-content; }
-.analytics-preference p { max-width: 45rem; margin: .55rem 0; }
-.analytics-preference button { font: inherit; padding: .35rem .65rem; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: .25rem; cursor: pointer; }
-.analytics-preference button[aria-pressed="true"] { border-width: 2px; font-weight: 600; }
-.analytics-preference :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.analytics-preference[hidden], .cookie-banner[hidden] { display: none !important; }
+.cookie-banner {
+  position: fixed;
+  z-index: 1000;
+  inset-inline: max(.75rem, env(safe-area-inset-left)) max(.75rem, env(safe-area-inset-right));
+  bottom: calc(.75rem + env(safe-area-inset-bottom));
+  margin-inline: auto;
+  max-inline-size: 47rem;
+  max-block-size: 55vh;
+  overflow: auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .85rem 1.25rem;
+  padding: .8rem 1rem;
+  background: #fffdf7;
+  color: #1c2738;
+  border: 1px solid #596275;
+  border-radius: .85rem;
+  box-shadow: 0 .35rem 1.4rem #14203633;
+  font-size: .9rem;
+  line-height: 1.55;
+}
+.cookie-banner h2 { color: inherit; font: inherit; font-weight: 700; margin: 0; }
+.cookie-banner p { color: inherit; margin: .15rem 0; }
+.cookie-banner summary { width: fit-content; cursor: pointer; text-decoration: underline; text-underline-offset: .12em; }
+.cookie-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.cookie-actions button {
+  font: inherit; font-weight: 650; color: #1c2738; background: transparent;
+  min-height: 44px; padding: .45rem .9rem; border: 1px solid #596275;
+  border-radius: .45rem; cursor: pointer;
+}
+.cookie-actions button:hover { background: #edf0f7; }
+.cookie-settings {
+  color: inherit; font: inherit; background: transparent; border: 0;
+  text-decoration: underline; text-underline-offset: .15em;
+  cursor: pointer; padding: .3rem .2rem; min-height: 44px;
+}
+.cookie-settings:focus-visible, .cookie-banner :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 34rem) {
+  .cookie-banner { display: block; }
+  .cookie-actions { margin-top: .55rem; }
+  .cookie-actions button { flex: 1 1 auto; }
+}
