@@ -103,3 +103,6 @@
 @media(forced-colors:active){
   #chapter-content :is(.review-meaning,p.meaning){border-inline-start-color:CanvasText}
 }
+
+/* Editorial uncertainty stays in the source, but not in the reading view. */
+#chapter-content :is(.review-meaning,p.meaning) abbr.reading-uncertain{display:none}

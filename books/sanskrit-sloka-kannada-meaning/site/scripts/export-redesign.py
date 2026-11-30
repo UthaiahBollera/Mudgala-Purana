@@ -293,7 +293,8 @@ for archive in (out/'sanskrit-kannada').glob('**/index.html'):
     legacy_html=archive.read_text(encoding='utf-8')
     assert '</head>' in legacy_html, archive
     legacy_html=re.sub(r'<meta name="robots"[^>]*>', '', legacy_html)
-    archive.write_text(legacy_html.replace('</head>','<meta name="robots" content="noindex,follow"></head>',1),encoding='utf-8')
+    marker_style = '<style>:is(.review-meaning,p.meaning) abbr.reading-uncertain{display:none}</style>'
+    archive.write_text(legacy_html.replace('</head>',marker_style+'<meta name="robots" content="noindex,follow"></head>',1),encoding='utf-8')
 
 (out/'robots.txt').write_text('User-agent: *\nAllow: /\n'+('' if preview else f'Sitemap: {origin}/sitemap.xml\n'))
 assert 'ಕ್ರಮವು ೩೪ರಿಂದ ನೇರವಾಗಿ ೩೬ಕ್ಕೆ ಸಾಗುತ್ತದೆ' in file(chapter(5,41)).read_text()
