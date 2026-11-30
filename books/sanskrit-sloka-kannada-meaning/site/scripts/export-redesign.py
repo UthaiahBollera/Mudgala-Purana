@@ -29,6 +29,18 @@ def write(route, s):
     s = re.sub(r'<meta name="robots"[^>]*>', '', s)
     robots = '<meta name="robots" content="noindex,nofollow">' if preview else ''
     canonical = f'<link rel="canonical" href="{origin}{route}">'
+    # Only canonical public pages in a production build made with the private
+    # runtime configured show an optional control. No tag exists in previews.
+    analytics = not preview and bool(os.getenv('MUDGALA_GA4_API_SECRET')) and '<meta http-equiv="refresh"' not in s
+    if analytics:
+        kannada = route.startswith('/kn/')
+        settings, label, info = ('ವಿಶ್ಲೇಷಣೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು', 'ಐಚ್ಛಿಕ ವಿಶ್ಲೇಷಣೆ', 'ನೀವು ಅನುಮತಿಸಿದರೆ, Google Analytics ಮೂಲಕ ಓದಿದ ಸಾರ್ವಜನಿಕ ಪುಟಗಳು ಮತ್ತು PDF ಅಥವಾ EPUB ಕೊಂಡಿಗಳ ಕ್ಲಿಕ್‌ಗಳನ್ನು ಮಾತ್ರ ಎಣಿಸುತ್ತೇವೆ. ಜಾಹೀರಾತುಗಳಿಲ್ಲ. ಅನುಮತಿಯನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಹಿಂಪಡೆಯಬಹುದು.') if kannada else ('Analytics settings', 'Optional analytics', 'If you opt in, we use Google Analytics to count public page views and clicks on PDF or EPUB links. We do not send search terms or referring pages or use this for advertising. You can turn it off at any time.')
+        s = s.replace('</head>', f'<link rel="stylesheet" href="{assets}reader-analytics.css"><script defer src="{assets}reader-analytics.js"></script></head>', 1)
+        panel = f'<aside class="analytics-preference" data-analytics-preference="{route}" hidden><details><summary>{settings}</summary><p id="analytics-explanation">{info}</p><button type="button" aria-pressed="false" aria-describedby="analytics-explanation">{label}</button></details></aside>'
+        if '<main ' in s:
+            s = s.replace('<main ', panel+'<main ', 1)
+        else:
+            s = s.replace('</body>', panel+'</body>', 1)
     target.write_text(s.replace('</head>', robots + canonical + '<link rel="icon" type="image/svg+xml" href="/redesign-assets/ganesha-mark.svg"></head>', 1), encoding='utf-8')
 
 mapping = {

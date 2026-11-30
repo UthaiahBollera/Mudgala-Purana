@@ -1,0 +1,6 @@
+.analytics-preference { margin: 1.25rem auto; max-width: 65rem; padding: 0 1rem; font-size: .9rem; color: inherit; }
+.analytics-preference summary { cursor: pointer; width: fit-content; }
+.analytics-preference p { max-width: 45rem; margin: .55rem 0; }
+.analytics-preference button { font: inherit; padding: .35rem .65rem; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: .25rem; cursor: pointer; }
+.analytics-preference button[aria-pressed="true"] { border-width: 2px; font-weight: 600; }
+.analytics-preference :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

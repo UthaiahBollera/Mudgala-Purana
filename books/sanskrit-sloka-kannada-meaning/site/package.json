@@ -6,7 +6,7 @@
     "prebuild": "python3 scripts/prepare.py && python3 scripts/prepare-public-edition.py",
     "build": "next build",
     "dev": "next dev",
-    "test": "node --test scripts/reader.test.mjs",
+    "test": "node --test scripts/reader.test.mjs scripts/analytics.test.mjs",
     "downloads": "node scripts/print.mjs",
     "test:seo": "node --test scripts/seo.test.mjs",
     "postbuild": "npm run test:seo && npm test && python3 scripts/test-review.py && python3 scripts/export-redesign.py && if [ \"$MUDGALA_PAGES_PREVIEW\" != \"1\" ]; then python3 scripts/test-content-api.py; fi",
