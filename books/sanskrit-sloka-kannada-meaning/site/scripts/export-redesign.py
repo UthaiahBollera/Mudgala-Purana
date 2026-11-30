@@ -239,6 +239,14 @@ license_path=out/'book/assets/fonts/TiroKannada-OFL.txt'
 runpy.run_path(str(site/'scripts'/'reading-epub.py'))['build_epub'](out/'book/mudgala-purana.epub',epub_chapters,font,license_path)
 assert not any((out/'book/assets').glob('source-pages/*'))
 
+# Keep uncertainty flags in the source and metadata, but hide their visual glyphs.
+for archive in (out/'sanskrit-kannada').glob('**/index.html'):
+    html = archive.read_text(encoding='utf-8')
+    if 'reading-uncertain' in html:
+        assert '</head>' in html, archive
+        style = '<style>:is(.review-meaning,p.meaning) abbr.reading-uncertain{display:none}</style>'
+        archive.write_text(html.replace('</head>', style+'</head>', 1), encoding='utf-8')
+
 (out/'robots.txt').write_text('User-agent: *\nAllow: /\n'+('' if preview else f'Sitemap: {origin}/sitemap.xml\n'))
 assert 'ಕ್ರಮವು ೩೪ರಿಂದ ನೇರವಾಗಿ ೩೬ಕ್ಕೆ ಸಾಗುತ್ತದೆ' in file(chapter(5,41)).read_text()
 assert not private.exists()

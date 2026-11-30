@@ -15,3 +15,6 @@
 .reader-pagination .chapter-link:last-child{justify-self:end}
 .reader-content :is([id],[data-meaning-for]){scroll-margin-top:14px}
 @media(max-width:630px){.chapter-link,.chapter-index{font-size:.76rem}.chapter-link{min-height:40px;padding-inline:6px}}
+
+/* Preserve editorial flags without showing their glyphs in the web reader. */
+.reader-content :is(.review-meaning,p.meaning) abbr.reading-uncertain{display:none}
