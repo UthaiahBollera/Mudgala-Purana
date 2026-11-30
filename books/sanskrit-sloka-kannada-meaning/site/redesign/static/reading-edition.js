@@ -14,5 +14,30 @@ window.readingEdition=(()=>{
     if(versePattern.test(verse||''))out.hash=verse;
     return out.href;
   }
-  return {choose,remember,url,versePattern,chapter};
+  // Keep one small bookmark per browser. No cookies, network calls or identifiers.
+  const progressKey='mudgala.reading-position.v1', dismissKey='mudgala.reading-position.dismissed';
+  const chapterCounts=[54,74,51,52,45,45,16,50,41];
+  function valid(p){
+    return p && editions.has(p.lang) && Number.isInteger(p.k) && Number.isInteger(p.c) &&
+      Number.isInteger(p.v) && p.k>=1 && p.k<=chapterCounts.length &&
+      p.c>=1 && p.c<=chapterCounts[p.k-1] && p.v>=1 && p.v<=999;
+  }
+  function progress(){
+    try{const p=JSON.parse(localStorage.getItem(progressKey)||'null');return valid(p)?p:null;}
+    catch{return null;}
+  }
+  function saveProgress(lang,k,c,v){
+    const p={lang,k,c,v};
+    if(!valid(p))return;
+    try{
+      const next=JSON.stringify(p);
+      if(localStorage.getItem(progressKey)!==next)localStorage.setItem(progressKey,next);
+    }catch{}
+  }
+  function forgetProgress(){try{localStorage.removeItem(progressKey);}catch{}}
+  function dismissProgress(p){try{sessionStorage.setItem(dismissKey,JSON.stringify(p));}catch{}}
+  function dismissed(p){try{return sessionStorage.getItem(dismissKey)===JSON.stringify(p);}catch{return false;}}
+  function resumeUrl(p){return valid(p)?chapter(p.k,p.c)+'#verse-'+p.v:null;}
+  return {choose,remember,url,versePattern,chapter,progress,saveProgress,
+    forgetProgress,dismissProgress,dismissed,resumeUrl};
 })();

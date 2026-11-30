@@ -31,6 +31,26 @@ def write(route, s):
     s = re.sub(r'<meta name="robots"[^>]*>', '', s)
     robots = '<meta name="robots" content="noindex,nofollow">' if preview else ''
     canonical = f'<link rel="canonical" href="{origin}{route}">'
+    is_reader='data-reader-context' in s
+    if is_reader or route in ('/',book):
+        kannada=route.startswith('/kn/')
+        title,action,later,clear,privacy=(
+            ('ಓದನ್ನು ಮುಂದುವರಿಸಿ','ಮುಂದುವರಿಸಿ','ನಂತರ','ಉಳಿಸಿದ ಜಾಗವನ್ನು ಅಳಿಸಿ','ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಮಾತ್ರ ಉಳಿಸಲಾಗಿದೆ.')
+            if kannada else
+            ('Continue reading','Resume','Not now','Clear saved place','Saved in this browser only.')
+        )
+        scripts='' if 'reading-edition.js' in s else f'<script defer src="{assets}reading-edition.js"></script>'
+        s=s.replace('</head>',scripts+f'<link rel="stylesheet" href="{assets}reader-resume.css">'
+                    f'<script defer src="{assets}reader-resume.js"></script></head>',1)
+        prompt=(f'<aside class="resume-prompt" aria-labelledby="resume-title" data-resume-prompt hidden>'
+                f'<div><p id="resume-title">{title}</p><p data-resume-location></p>'
+                f'<p class="resume-note">{privacy} <button type="button" data-resume-clear>{clear}</button></p></div>'
+                f'<div class="resume-actions"><a data-resume-link href="{book}">{action}</a>'
+                f'<button type="button" data-resume-later>{later}</button></div></aside>')
+        if is_reader:
+            s=s.replace('<p id="reading-status"',prompt+'<p id="reading-status"',1)
+        else:
+            s=re.sub(r'(<main\b[^>]*>)',lambda m:m[1]+prompt,s,count=1)
     # Only canonical public pages in a production build made with the private
     # runtime configured show an optional control. No tag exists in previews.
     analytics = not preview and bool(os.getenv('MUDGALA_GA4_API_SECRET')) and '<meta http-equiv="refresh"' not in s

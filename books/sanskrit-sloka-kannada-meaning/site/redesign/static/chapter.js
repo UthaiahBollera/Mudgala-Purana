@@ -8,7 +8,7 @@
   const current=document.querySelector('#reader-current-verse'), copy=document.querySelector('#copy-verse-link');
   const verseId=n=>'kh'+String(k).padStart(2,'0')+'-ch'+String(c).padStart(3,'0')+'-v'+String(n).padStart(3,'0');
   const numberOf=id=>{const match=/^kh\d+-ch\d+-v(\d+)$/.exec(id||'');return match?Number(match[1]):0;};
-  let scale=1,mode='grouped',active=0,positions=[],scheduled=false;
+  let scale=1,mode='grouped',active=0,positions=[],scheduled=false,reading=false,saveTimer;
   function refreshPositions(){
     positions=[...content.querySelectorAll('.verse-label,[data-meaning-for]')].map(el=>{
       const ref=el.dataset.meaningFor||el.closest('[id^="kh"]').id;
@@ -29,11 +29,27 @@
     active=next;
     current.textContent=active?'ಶ್ಲೋಕ '+active:'ಅಧ್ಯಾಯ ಆರಂಭ';
     copy.hidden=!active;
+    if(reading){clearTimeout(saveTimer);saveTimer=setTimeout(savePosition,200);}
   }
   function schedulePosition(){
     if(!scheduled){scheduled=true;requestAnimationFrame(updatePosition);}
   }
+  function savePosition(){
+    if(reading && active)readingEdition.saveProgress('kn',k,c,active);
+  }
+  function startReading(){
+    if(reading)return;
+    reading=true;
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(savePosition,200);
+  }
+  for(const action of ['wheel','touchmove','pointerdown'])pane.addEventListener(action,startReading,{passive:true});
+  pane.addEventListener('keydown',e=>{
+    if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key))startReading();
+  });
   pane.addEventListener('scroll',schedulePosition,{passive:true});
+  window.addEventListener('pagehide',savePosition);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)savePosition();});
   if('ResizeObserver' in window)new ResizeObserver(schedulePosition).observe(content);
   window.addEventListener('resize',schedulePosition,{passive:true});
   copy.addEventListener('click',async()=>{
@@ -115,7 +131,7 @@
     const hash=link.getAttribute('href');
     const short=/^#verse-([1-9]\d*)$/.exec(hash), id=short?verseId(+short[1]):hash.slice(1);
     if(!locate(id))return;
-    e.preventDefault();history.pushState(null,'',hash);align(id,true);
+    e.preventDefault();startReading();history.pushState(null,'',hash);align(id,true);
   });
   window.addEventListener('hashchange',()=>align(anchor()));
   modeButtons.forEach(button=>button.addEventListener('click',()=>{

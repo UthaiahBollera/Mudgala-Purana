@@ -1,0 +1,12 @@
+.resume-prompt[hidden]{display:none}
+.resume-prompt{display:flex;flex:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;max-width:720px;margin:12px auto;padding:12px 14px;border:1px solid var(--control-border);border-radius:7px;background:var(--surface);color:var(--wine)}
+.library .resume-prompt{width:min(720px, calc(100% - 28px))}
+.reader-page .resume-prompt{max-width:none;margin:0 0 5px;padding:7px 10px}
+.resume-prompt p{margin:0;font-size:.88rem;line-height:1.55}
+#resume-title{font-weight:700;font-size:1rem}
+.resume-prompt .resume-note{font-size:.75rem}
+.resume-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.resume-actions a,.resume-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:5px;padding:4px 11px;font:inherit;font-size:.85rem}
+.resume-actions a{background:var(--wine);color:white;text-decoration:none;font-weight:650}
+.resume-actions button,.resume-note button{background:transparent;color:inherit;border:0;text-decoration:underline;text-underline-offset:.15em;cursor:pointer}
+.resume-note button{font:inherit;min-height:26px;padding:0 2px}
