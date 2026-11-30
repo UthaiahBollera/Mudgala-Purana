@@ -6,6 +6,7 @@ from urllib.parse import urlsplit, urljoin
 import hashlib, json, os, re, shutil, runpy
 import xml.etree.ElementTree as ET
 import content_api
+from reader_chrome import verse_permalink
 
 site = Path(__file__).resolve().parents[1]
 out = site / 'out'
@@ -152,7 +153,8 @@ def make_reader(k,c,text):
     # meaning node is altered, deleted or rebuilt from PDF extraction.
     text,n=re.subn(r'(<section id="ch\d+">)<h2>[^<]*</h2>',lambda m:m[1]+title,text,count=1)
     assert n==1,(k,c)
-    shell=re.sub(r'(<article class="reader-content"[^>]*>).*?(</article>)',lambda m:m[1]+text+m[2],shell,count=1,flags=re.S)
+    reading_html=verse_permalink(text)
+    shell=re.sub(r'(<article class="reader-content"[^>]*>).*?(</article>)',lambda m:m[1]+reading_html+m[2],shell,count=1,flags=re.S)
     p=(k,c-1) if c>1 else (k-1,counts[k-2]) if k>1 else None
     n=(k,c+1) if c<counts[k-1] else (k+1,1) if k<9 else None
     def neighbor(item,label,cls=''):
@@ -162,7 +164,11 @@ def make_reader(k,c,text):
                              else f'<span aria-current="page">{name}</span>' for name,url in trail)
     shell=shell.replace('<article class="reader-content"',f'<nav class="chapter-breadcrumb" aria-label="ಓದುವ ಸ್ಥಳ">{visible_trail}</nav><article class="reader-content"',1)
     shell=re.sub(r'<nav class="reader-pagination".*?</nav>',f'<nav class="reader-pagination" aria-label="ಅಧ್ಯಾಯದ ಸಂಚರಣೆ">{neighbor(p,"ಹಿಂದಿನ ಅಧ್ಯಾಯ")}<a class="chapter-index" href="{khanda(k)}">{kn(c)} / {kn(counts[k-1])}</a>{neighbor(n,"ಮುಂದಿನ ಅಧ್ಯಾಯ")}</nav>',shell,count=1,flags=re.S)
-    assert paragraph.findall(shell)==paragraph.findall(text),(k,c,'paragraph mismatch')
+    assert paragraph.findall(shell)==paragraph.findall(reading_html),(k,c,'reader paragraph mismatch')
+    # Only number links in meaning paragraphs may differ; every Sanskrit line stays byte-identical.
+    assert re.findall(r'<p[^>]*lang="sa-Knda"[^>]*>.*?</p>',shell,re.S)==re.findall(r'<p[^>]*lang="sa-Knda"[^>]*>.*?</p>',text,re.S),(k,c)
+    shell=shell.replace('data-reader-context',f'data-reader-context data-khanda="{k}" data-chapter="{c}"')
+    shell=shell.replace('[[KHANDA]]',str(k)).replace('[[CHAPTER]]',str(c))
     write(route,shell)
     return route
 

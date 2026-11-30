@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import puppeteer from 'puppeteer-core';
+
+const origin = process.env.READER_TEST_ORIGIN;
+assert.ok(origin, 'Set READER_TEST_ORIGIN to a served local build');
+const executablePath = process.env.CHROME_EXECUTABLE || [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+].find(fs.existsSync);
+const base = '/kn/mudgala-purana/';
+const browser = await puppeteer.launch({executablePath, headless: true});
+const page = await browser.newPage();
+const failures = [];
+page.on('pageerror', error => failures.push(error.message));
+const go = path => page.goto(origin + base + path, {waitUntil: 'load'});
+const verse = n => page.waitForFunction(n => document.querySelector('#reader-current-verse')?.textContent === 'ಶ್ಲೋಕ '+n, {timeout: 5000}, n);
+
+try {
+  for (const [width,height] of [[320,568],[390,844],[1280,900]]) {
+    await page.setViewport({width,height,hasTouch:width<600});
+    await go('khanda-1/1/#verse-12');
+    await verse(12);
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+    const line = () => page.$eval('[data-reader-context]', el => el.getBoundingClientRect().top);
+    const row = await line();
+    await page.$eval('#verse-24', el => el.scrollIntoView({block:'start'}));
+    await verse(24);
+    assert.equal(await line(), row, 'location row moved when reading pane scrolled');
+    await page.click('[data-mode="individual"]');
+    await verse(24);
+    await page.$eval('#verse-25 a', el => el.click());
+    await verse(25);
+    assert.equal(new URL(page.url()).hash,'#verse-25');
+    if (width===390 && process.env.READER_TEST_SCREENSHOT) {
+      await page.screenshot({path:process.env.READER_TEST_SCREENSHOT});
+    }
+  }
+
+  await go('khanda-4/4/#kh04-ch004-v012');
+  await verse(12);
+  assert.ok(await page.$('.packed-group .verse-label'));
+  await page.$eval('.packed-meanings [data-meaning-for="kh04-ch004-v010"]', el => el.scrollIntoView({block:'start'}));
+  await verse(10);
+  await page.click('#copy-verse-link');
+  await page.waitForFunction(() => location.hash === '#verse-10' ||
+    document.querySelector('#reading-status').textContent.includes('ನಕಲಿಸಲಾಗಿದೆ'));
+  await go('khanda-5/41/#kh05-ch041-v035');
+  assert.ok((await page.$eval('#chapter-content', el => el.textContent)).includes('೩೪ರಿಂದ ನೇರವಾಗಿ ೩೬ಕ್ಕೆ'));
+  await page.setJavaScriptEnabled(false);
+  await go('khanda-9/1/#verse-12');
+  const fallback=await page.evaluate(()=>{
+    const pane=document.querySelector('#reader-scroll').getBoundingClientRect(), target=document.querySelector('#verse-12').getBoundingClientRect();
+    return !!document.querySelector('#verse-12 a[href="#verse-12"]') && target.top>=pane.top && target.top<pane.bottom;
+  });
+  assert.ok(fallback,'static fragment must land inside the reading pane');
+  assert.deepEqual(failures,[]);
+  console.log('PASS reader context stays visible, tracks verse and Kannada meaning, preserves old and friendly links, supports copy and no-JS navigation at mobile and desktop sizes.');
+} finally {
+  await browser.close();
+}

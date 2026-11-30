@@ -6,6 +6,7 @@ from collections import Counter
 from html import unescape
 import hashlib
 import gzip
+from reader_chrome import verse_permalink
 
 site = Path(__file__).resolve().parents[1]
 out = site / 'out'
@@ -43,7 +44,7 @@ for i, entry in enumerate(locations):
     assert not re.search(r'<(?:details|script)\b|data-state=|private appendix|saved for review|ಪರಿಶೀಲನಾ ಟಿಪ್ಪಣಿ', html, re.I)
     page = (out / doc['webUrl'].strip('/') / 'index.html').read_text()
     body = re.sub(r'(<section id="ch\d+">)<h2>[^<]*</h2>', r'\1' + re.search(r'<h1 class="chapter-title">.*?</h1>', page)[0], html, count=1)
-    assert body in page
+    assert verse_permalink(body) in page
     assert entry['verseCount'] == sum(v['status']=='text' for v in doc['verses'])
     assert sum('kn' in v['translations'] for v in doc['verses']) == entry['verseCount']
     for v in doc['verses']:
@@ -51,6 +52,9 @@ for i, entry in enumerate(locations):
         seen.add(v['id'])
         statuses[v['status']] += 1
         if v['status'] == 'text':
+            n = int(v['id'].split('.')[-1])
+            assert page.count(f'id="verse-{n}"') == 1, v['id']
+            assert f'class="verse-permalink" href="#verse-{n}"' in page, v['id']
             assert set(v['sanskrit']) == {'sa-Knda'} and v['sanskrit']['sa-Knda'] in unescape(html)
             assert set(v['translations']) == {'kn'} and v['translations']['kn'] in unescape(html)
         else:

@@ -17,3 +17,19 @@
 @media(max-width:630px){.chapter-link,.chapter-index{font-size:.76rem}.chapter-link{min-height:40px;padding-inline:6px}}
 
 .chapter-breadcrumb{display:flex;align-items:baseline;gap:.45em;flex-wrap:wrap;margin:.4rem 0 .55rem;font-size:.875rem}.chapter-breadcrumb a{text-decoration:underline;text-underline-offset:.15em}
+
+/* Outside the scroll pane: location stays visible without covering the text. */
+.reader-context{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:46px;padding:0 5px 0 10px;margin:0 0 5px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--wine);flex:none}
+.reader-location{display:flex;align-items:baseline;gap:clamp(6px,2.2vw,18px);flex-wrap:wrap;font-size:.82rem;line-height:1.5;padding-block:4px}
+.reader-location span{white-space:nowrap}.reader-location span:not(:first-child){border-inline-start:1px solid var(--line);padding-inline-start:clamp(6px,2.2vw,18px)}
+.reader-location b,.verse-label{font-variant-numeric:tabular-nums}
+.copy-verse-link{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--wine);border-radius:4px;cursor:pointer}
+.copy-verse-link[hidden]{display:none}
+.copy-verse-link:hover,.verse-permalink:hover{background:var(--panel)}
+.reader-content .verse-label{margin:.55em 0 .15em;scroll-margin-top:12px}
+.verse-permalink{display:inline-block;font-size:.77rem;font-weight:650;line-height:1.45;padding:.24em .6em;color:var(--wine);border:1px solid var(--control-border);border-radius:6px;text-decoration:underline;text-underline-offset:.13em}
+.reader-content .verse-label:target{background:none}
+.reader-content .verse-label:target .verse-permalink{outline:2px solid var(--wine);outline-offset:2px}
+.reader-content .num{font-size:.78em;margin-inline-end:.35em;white-space:nowrap}
+
+.copy-verse-link.copied{background:var(--panel);outline:2px solid var(--wine);outline-offset:-3px}
