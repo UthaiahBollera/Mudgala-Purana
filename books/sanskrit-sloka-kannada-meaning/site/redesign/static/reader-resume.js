@@ -3,6 +3,7 @@
   const tools = window.readingEdition;
   if (!prompt || !tools) return;
   const context = document.querySelector('[data-reader-context]');
+  const editionPrimary = document.querySelector('[data-edition-primary]');
   const locationLabel = prompt.querySelector('[data-resume-location]');
   const link = prompt.querySelector('[data-resume-link]');
   const kn = document.documentElement.lang === 'kn';
@@ -14,6 +15,7 @@
       location.hash || +context.dataset.khanda!==saved.k || +context.dataset.chapter!==saved.c ||
       !document.getElementById('verse-'+saved.v)))) {
       prompt.hidden=true;
+      if(editionPrimary)editionPrimary.hidden=false;
       return;
     }
     locationLabel.textContent=kn
@@ -21,6 +23,7 @@
       : `Kannada · Khanda ${saved.k} · Chapter ${saved.c} · Verse ${saved.v}`;
     link.href=href;
     prompt.hidden=false;
+    if(editionPrimary)editionPrimary.hidden=true;
   }
 
   function close(clear,restoreFocus) {
@@ -28,7 +31,8 @@
     if(clear) tools.forgetProgress();
     else if(saved) tools.dismissProgress(saved);
     prompt.hidden=true;
-    if(restoreFocus) document.querySelector(context?'#reader-scroll':'#main h1')?.focus({preventScroll:true});
+    if(editionPrimary)editionPrimary.hidden=false;
+    if(restoreFocus) (editionPrimary||document.querySelector(context?'#reader-scroll':'#main h1'))?.focus({preventScroll:true});
   }
 
   if (!context) {

@@ -39,6 +39,8 @@ def write(route, s):
             if kannada else
             ('Continue reading','Resume','Not now','Clear saved place','Saved in this browser only.')
         )
+        if route==book:
+            action='ಓದನ್ನು ಮುಂದುವರಿಸಿ'
         scripts='' if 'reading-edition.js' in s else f'<script defer src="{assets}reading-edition.js"></script>'
         s=s.replace('</head>',scripts+f'<link rel="stylesheet" href="{assets}reader-resume.css">'
                     f'<script defer src="{assets}reader-resume.js"></script></head>',1)
@@ -49,6 +51,9 @@ def write(route, s):
                 f'<button type="button" data-resume-later>{later}</button></div></aside>')
         if is_reader:
             s=s.replace('<p id="reading-status"',prompt+'<p id="reading-status"',1)
+        elif route==book:
+            assert '<!-- edition-resume -->' in s
+            s=s.replace('<!-- edition-resume -->',prompt,1)
         else:
             s=re.sub(r'(<main\b[^>]*>)',lambda m:m[1]+prompt,s,count=1)
     # Only canonical public pages in a production build made with the private
@@ -218,7 +223,6 @@ kn_shell=adapt(read('kn/about.html'),'kn/about.html')
 edition=adapt(read('kn/index.html'),'kn/index.html')
 cover_ld={'@context':'https://schema.org','@type':'Book','@id':origin+book+'#book','name':'ಮುದ್ಗಲ ಪುರಾಣ','alternateName':'Mudgala Purana Kannada','url':origin+book,'inLanguage':['sa-Knda','kn'],'isAccessibleForFree':True,'image':origin+assets+'ganesha.webp','hasPart':[{'@type':'CreativeWork','name':f'ಖಂಡ {kn(k)}','url':origin+khanda(k)} for k in range(1,10)]}
 edition=edition.replace('</head>',f'<script type="application/ld+json">{json.dumps(cover_ld,ensure_ascii=False)}</script></head>',1)
-edition=edition.replace('</div>\n</div>\n<img', f'</div><p><a href="{book}chapters/">ಎಲ್ಲ ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು</a></p>\n</div>\n<img',1)
 write(book,edition)
 alias=edition.replace('<head>','<head><meta http-equiv="refresh" content="0;url='+book+'">',1)
 # /kn/ remains an existing entry point. Its visible links are usable without JS

@@ -1,16 +1,37 @@
-.edition-wrap {padding:12px 0 48px}
-.edition-hero {display:grid;grid-template-columns:1fr 1fr;align-items:center;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.edition-intro {padding:clamp(18px,4vw,54px);font-family:var(--serif)}
-.edition-intro h1 {font:700 clamp(2rem,4.2vw,4rem)/1.22 var(--serif);color:var(--ink)}
-.edition-intro p {margin:.75em 0;color:var(--muted);line-height:1.65}
-.edition-intro .edition-kicker,.edition-intro .edition-stats {color:var(--wine);font-weight:700}
-.edition-hero img {display:block;width:100%;height:auto}
-.edition-options {margin-top:18px;padding:clamp(16px,3vw,32px);border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--serif)}
-.edition-options h2 {font:700 clamp(1.3rem,2.4vw,2rem)/1.35 var(--serif);color:var(--ink)}
-.edition-options h3 {margin-bottom:4px;font-size:1.06rem}
-.edition-options p {color:var(--muted);margin:5px 0 10px;line-height:1.65}
-.edition-options .download-format {margin-top:1rem}
-.edition-options .download-format+.download-format {border-top:1px solid var(--line);padding-top:1rem}
-.edition-intro .download-primary {color:white;background:var(--mast-navy)}
-.edition-intro .download-primary:hover {background:#26415c}
-@media(max-width:720px){.edition-hero{grid-template-columns:1fr}}
+.edition-wrap{padding:16px 0 48px}
+.edition-hero{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:clamp(20px,5vw,64px);align-items:center;padding:clamp(18px,4vw,48px);border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.edition-intro{min-width:0;font-family:var(--serif)}
+.edition-intro h1{font:700 clamp(2rem,4.5vw,3.85rem)/1.28 var(--serif);margin:.1em 0 .22em;color:var(--ink)}
+.edition-intro p{margin:.5em 0;color:var(--muted);line-height:1.65}
+.edition-intro .edition-stats{color:var(--wine);font-weight:700}
+.edition-intro .edition-stats{font-size:.95rem;margin-bottom:18px}
+.edition-hero .edition-art{display:block;width:100%;height:auto;max-height:350px;aspect-ratio:3/2;object-fit:cover;object-position:50% 45%;border-radius:7px}
+.edition-read-slot .edition-primary,.edition-read-slot .resume-actions a{display:inline-flex;min-height:48px;align-items:center;justify-content:center;color:white;background:var(--mast-navy);font-weight:700;border-radius:6px;padding:8px 18px}
+.edition-read-slot .edition-primary[hidden]{display:none}
+.edition-read-slot .edition-primary:hover,.edition-read-slot .resume-actions a:hover{background:#26415c}
+.edition-file-links{display:flex;align-items:center;flex-wrap:wrap;gap:0 18px}
+.edition-shortcuts{display:none;margin-top:3px}
+.edition-shortcuts a,.edition-file-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--wine);font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.edition-read-slot .resume-prompt{width:100%;margin:0;padding:0;background:none;border:0;justify-content:flex-start}
+.edition-read-slot #resume-title{display:none}
+.edition-read-slot .resume-prompt p{margin:0}
+.edition-read-slot .resume-prompt p[data-resume-location]{font-weight:700;color:var(--wine)}
+.edition-options{margin-top:clamp(18px,3vw,28px);padding:clamp(17px,3vw,30px);border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--serif)}
+.edition-options h2{font:700 clamp(1.25rem,2.4vw,1.85rem)/1.35 var(--serif);margin:0;color:var(--ink);scroll-margin-top:18px}
+.edition-options h3{margin:0;font-size:1.05rem;color:var(--ink)}
+.edition-options p{color:var(--muted);margin:3px 0;line-height:1.6}
+.edition-formats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px;margin-top:15px}
+.edition-formats .download-format+.download-format{border-inline-start:1px solid var(--line);padding-inline-start:24px}
+.edition-print{padding-block:clamp(14px,2vw,20px)}
+.edition-print h2{font-size:1.08rem}
+@media(max-width:720px){
+  .edition-wrap{padding-top:12px}
+  .edition-shortcuts{display:block}
+  .edition-hero{grid-template-columns:1fr;gap:12px}
+  .edition-hero .edition-art{height:clamp(155px,47vw,215px);aspect-ratio:auto}
+  .edition-read-slot .edition-primary{display:flex;width:100%}
+  .edition-read-slot .resume-actions{width:100%}
+  .edition-read-slot .resume-actions a{flex:1}
+  .edition-formats{grid-template-columns:1fr;gap:9px}
+  .edition-formats .download-format+.download-format{border:0;border-top:1px solid var(--line);padding:10px 0 0}
+}
