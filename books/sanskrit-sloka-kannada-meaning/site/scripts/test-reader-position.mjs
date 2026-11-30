@@ -49,6 +49,27 @@ try {
     await verse(25);
     assert.equal(await page.$eval('#reader-scroll',el=>el.style.getPropertyValue('--reading-scale')),'1.2');
     await page.select('#reader-type-size','1');
+    const before=await page.$eval('#reader-scroll',el=>[el.clientHeight,el.clientWidth]);
+    await page.click('#reader-focus-toggle');
+    await verse(25);
+    const opened=await page.evaluate(()=>{
+      const pane=document.querySelector('#reader-scroll');
+      const pair=document.querySelector('#kh01-ch001-v025').closest('.single-verse-pair');
+      return {height:pane.clientHeight,width:pane.clientWidth,border:getComputedStyle(pair).borderLeftWidth,
+        pressed:document.querySelector('#reader-focus-toggle').getAttribute('aria-pressed'),
+        visible:document.querySelector('[data-reader-context]').getBoundingClientRect().bottom<=pane.getBoundingClientRect().top,
+        overflow:document.documentElement.scrollWidth>innerWidth};
+    });
+    assert.ok(opened.height>=before[0]+90,JSON.stringify({before,opened}));
+    assert.ok(opened.width>=before[1]);
+    assert.deepEqual([opened.border,opened.pressed,opened.visible,opened.overflow],['0px','true',true,false]);
+    if (width===390 && process.env.READER_FOCUS_SCREENSHOT) {
+      await page.screenshot({path:process.env.READER_FOCUS_SCREENSHOT});
+      console.log('390 px reading pane (height x width):',before,'→',[opened.height,opened.width]);
+    }
+    await page.keyboard.press('Escape');
+    await verse(25);
+    assert.equal(await page.$eval('#reader-focus-toggle',el=>el.getAttribute('aria-pressed')),'false');
     if (width===390 && process.env.READER_TEST_SCREENSHOT) {
       await page.screenshot({path:process.env.READER_TEST_SCREENSHOT});
     }

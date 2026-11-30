@@ -6,6 +6,7 @@
   const modeButtons=[...document.querySelectorAll('[data-mode]')], initial=content.innerHTML;
   const decimal=s=>s.replace(/[೦-೯]/g,d=>String('೦೧೨೩೪೫೬೭೮೯'.indexOf(d)));
   const current=document.querySelector('#reader-current-verse'), copy=document.querySelector('#copy-verse-link');
+  const focusToggle=document.querySelector('#reader-focus-toggle');
   const verseId=n=>'kh'+String(k).padStart(2,'0')+'-ch'+String(c).padStart(3,'0')+'-v'+String(n).padStart(3,'0');
   const numberOf=id=>{const match=/^kh\d+-ch\d+-v(\d+)$/.exec(id||'');return match?Number(match[1]):0;};
   let scale=1,mode='grouped',active=0,positions=[],scheduled=false,reading=false,saveTimer;
@@ -152,13 +153,31 @@
     for(const x of modeButtons)x.setAttribute('aria-pressed',String(x===button));
     render();pane.scrollTop=top;align(ref);status.textContent=button.textContent;
   }));
+  function keepPosition(change){
+    const top=pane.getBoundingClientRect().top;
+    const activeEntry=positions.findLast(x=>x.n===active && x.el.getBoundingClientRect().top<=top+48);
+    const offset=activeEntry&&activeEntry.el.getBoundingClientRect().top-top;
+    change();
+    if(activeEntry)pane.scrollTop+=activeEntry.el.getBoundingClientRect().top-pane.getBoundingClientRect().top-offset;
+    schedulePosition();
+  }
+  function focusReading(on){
+    keepPosition(()=>document.body.classList.toggle('reader-focus',on));
+    focusToggle.setAttribute('aria-pressed',String(on));
+    focusToggle.textContent=on?'ಸಾಮಾನ್ಯ ನೋಟ':'ವಿಸ್ತರಿಸಿ';
+    status.textContent=on?'ವಿಸ್ತೃತ ಓದುವ ನೋಟ':'ಸಾಮಾನ್ಯ ಓದುವ ನೋಟ';
+  }
+  focusToggle.hidden=false;
+  focusToggle.addEventListener('click',()=>focusReading(!document.body.classList.contains('reader-focus')));
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&document.body.classList.contains('reader-focus')){
+      focusReading(false);focusToggle.focus({preventScroll:true});
+    }
+  });
   document.querySelector('#reader-type-size').addEventListener('change',event=>{
-    const activeEntry=positions.findLast(x=>x.n===active && x.el.getBoundingClientRect().top<=pane.getBoundingClientRect().top+48);
-    const oldTop=activeEntry?.el.getBoundingClientRect().top;
     scale=Number(event.currentTarget.value);
     if(![.9,1,1.2,1.4].includes(scale))return;
-    pane.style.setProperty('--reading-scale',String(scale));
-    if(activeEntry)pane.scrollTop+=activeEntry.el.getBoundingClientRect().top-oldTop;
+    keepPosition(()=>pane.style.setProperty('--reading-scale',String(scale)));
     status.textContent=event.currentTarget.selectedOptions[0].textContent;
     schedulePosition();
   });
