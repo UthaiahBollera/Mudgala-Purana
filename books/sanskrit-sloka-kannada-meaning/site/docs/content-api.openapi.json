@@ -529,6 +529,9 @@
           },
           "translationReadingUncertain": {
             "type": "boolean"
+          },
+          "audio": {
+            "$ref": "#/components/schemas/VerseAudio"
           }
         },
         "required": [
@@ -745,6 +748,50 @@
           "verses",
           "blocks",
           "readerHtml"
+        ]
+      },
+      "VerseAudio": {
+        "type": "object",
+        "description": "Optional published Sanskrit audio. Resolve url against the API origin; absence means no playback.",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "mediaType": {
+            "const": "audio/mpeg"
+          },
+          "language": {
+            "const": "sa"
+          },
+          "durationSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "sourceSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "kind": {
+            "const": "synthetic-chant"
+          },
+          "generator": {
+            "const": "Vāgdhenu"
+          }
+        },
+        "required": [
+          "url",
+          "mediaType",
+          "language",
+          "durationSeconds",
+          "sha256",
+          "sourceSha256",
+          "kind",
+          "generator"
         ]
       }
     }

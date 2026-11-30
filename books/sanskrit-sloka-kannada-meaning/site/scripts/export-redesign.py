@@ -122,7 +122,7 @@ def get_chapters(k,n):
 
 def label_options(k,total,selected,kind):
     return ''.join(f'<option value="{i}"{(" selected" if i==selected else "")}>{kind} {kn(i)}</option>' for i in range(1,total+1))
-def make_reader(k,c,text):
+def make_reader(k,c,text,has_audio=False):
     route=chapter(k,c)
     shell=adapt(read('reader.html'),'reader.html')
     shell=shell.replace('reader-scroll.js','chapter.js')
@@ -131,6 +131,9 @@ def make_reader(k,c,text):
     desc=f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}, ಅಧ್ಯಾಯ {kn(c)}. ಕನ್ನಡ ಲಿಪಿಯ ಸಂಸ್ಕೃತ ಶ್ಲೋಕಗಳು ಮತ್ತು ಕನ್ನಡ ಅರ್ಥವನ್ನು ಉಚಿತವಾಗಿ ಓದಿ.'
     data={'@context':'https://schema.org','@type':'Chapter','name':f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}','position':c,'url':origin+route,'inLanguage':['sa-Knda','kn'],'isPartOf':{'@id':origin+book+'#book'}}
     head=f'<meta name="description" content="{desc}"><script type="application/ld+json">{json.dumps(data,ensure_ascii=False)}</script>'
+    if has_audio:
+        head += ('<link rel="stylesheet" href="/redesign-assets/verse-audio.css">'
+                 f'<script defer src="/redesign-assets/verse-audio.js" data-api="{content_api.api_path(k,c)}"></script>')
     shell=shell.replace('</head>',head+'</head>',1)
     shell=shell.replace('class="reader-page"','class="reader-page no-enhancements" data-khanda="'+str(k)+'" data-chapter="'+str(c)+'"')
     shell=shell.replace('<a class="mast-brand" href="/">','<a class="mast-brand" href="'+book+'">')
@@ -199,7 +202,7 @@ nav=''.join(f'<li><a href="{khanda(k)}">ಖಂಡ {kn(k)} · {kn(n)} ಅಧ್�
 write(book+'chapters/',section_over(kn_shell,'ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು','ಮುದ್ಗಲ ಪುರಾಣದ ಒಂಬತ್ತು ಖಂಡಗಳು ಮತ್ತು ೪೨೮ ಅಧ್ಯಾಯಗಳ ಪರಿವಿಡಿ.',f'<ol class="crawlable-list">{nav}</ol>'))
 # The Next.js postbuild publishes the JSON contract first, then renders the
 # indexable web reader and EPUB from those exact same versioned chapter files.
-content_api.build(out, counts, get_chapters)
+content_api.build(out, counts, get_chapters, json.loads((site / 'redesign/verse-audio.json').read_text()))
 shutil.copyfile(site / 'docs/content-api.openapi.json', out / 'api/v1/openapi.json')
 epub_chapters=[]
 routes=['/','/about-the-purana/','/our-mission/','/kn/about-the-purana/','/kn/our-mission/','/downloads/','/buy/',book,book+'chapters/',book+'prarambha/']
@@ -208,8 +211,9 @@ for k,n in enumerate(counts,1):
     write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',f'<ol class="crawlable-list">{entries}</ol>'))
     routes.append(khanda(k))
     for c in range(1,n+1):
-        text = content_api.load(out,k,c)['readerHtml']
-        routes.append(make_reader(k,c,text))
+        chapter_data = content_api.load(out,k,c)
+        text = chapter_data['readerHtml']
+        routes.append(make_reader(k,c,text,any('audio' in verse for verse in chapter_data['verses'])))
         epub_chapters.append((k,c,f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}',text))
     print(f'Redesign Khanda {k}: {n} initial-HTML chapters')
 assert len(routes)==len(set(routes))==447
