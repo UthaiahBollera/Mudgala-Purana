@@ -28,6 +28,7 @@ assert get(base + '/openapi.json')['openapi'] == '3.1.0'
 assert not (out / 'api/v1/editions/en.json').exists()
 assert len(list((out / 'api/v1').rglob('*.json'))) == 440
 locations, seen, statuses, size = [], set(), Counter(), []
+audio_seen = set()
 for k in edition['khandas']:
     index = get(k['apiUrl'])
     assert index['contentRevision'] == rev and len(index['chapters']) == k['chapterCount']
@@ -50,6 +51,16 @@ for i, entry in enumerate(locations):
         assert v['id'] not in seen and f'id="{v["anchor"]}"' in page
         seen.add(v['id'])
         statuses[v['status']] += 1
+        if 'audio' in v:
+            audio = v['audio']
+            assert doc['apiUrl'] == '/api/v1/editions/kn/khandas/1/chapters/1.json' and v['id'] != '1.1.29' and v['status'] == 'text'
+            assert re.fullmatch(r'/redesign-assets/audio/1-1-\d+\.[a-f0-9]{12}\.mp3', audio['url'])
+            assert audio['mediaType'] == 'audio/mpeg' and audio['language'] == 'sa'
+            assert audio['durationSeconds'] > 0 and audio['kind'] == 'synthetic-chant'
+            assert hashlib.sha256(v['sanskrit']['sa-Knda'].encode()).hexdigest() == audio['sourceSha256']
+            assert hashlib.sha256((out / audio['url'][1:]).read_bytes()).hexdigest() == audio['sha256']
+            assert audio['url'] not in audio_seen
+            audio_seen.add(audio['url'])
         if v['status'] == 'text':
             assert set(v['sanskrit']) == {'sa-Knda'} and v['sanskrit']['sa-Knda'] in unescape(html)
             assert set(v['translations']) == {'kn'} and v['translations']['kn'] in unescape(html)
@@ -57,6 +68,7 @@ for i, entry in enumerate(locations):
             assert v['id'] == '5.41.35' and v['status'] == 'sourceGap'
             assert not v['sanskrit'] and not v['translations'] and '೩೪ರಿಂದ ನೇರವಾಗಿ ೩೬ಕ್ಕೆ' in v['note']['text']
     size.append(len(gzip.compress((out / doc['apiUrl'][1:]).read_bytes())))
+assert len(audio_seen) == 58 and len(list((out / 'redesign-assets/audio').glob('*.mp3'))) == 58
 assert dict(statuses) == edition['verseCountsByStatus'] == {'text':23143,'sourceGap':1}
 print(f'PASS: 440 public API files, {len(locations)} matching web chapters, {len(seen)} stable references; '
       f'chapter payload {min(size):,}–{max(size):,} bytes gzipped')

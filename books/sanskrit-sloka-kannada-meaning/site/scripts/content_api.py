@@ -5,6 +5,7 @@ from pathlib import Path
 from collections import Counter
 import hashlib
 import json
+import math
 import re
 
 API = '/api/v1'
@@ -197,7 +198,11 @@ def load(out, k, c):
     return json.loads((out / api_path(k, c).lstrip('/')).read_text(encoding='utf-8'))
 
 
-def build(out, counts, sources):
+def build(out, counts, sources, audio_manifest=None):
+    # Audio is additive and separate from the text-only contentRevision.
+    # Future chapters enter through the same per-verse manifest and source hash.
+    audio_manifest = audio_manifest or {}
+    audio_ids = set()
     # A deterministic digest over ordered chapter records identifies the published
     # snapshot. Clients should persist/recheck this when staging offline downloads.
     revision = hashlib.sha256()
@@ -206,8 +211,28 @@ def build(out, counts, sources):
         for c, html in sources(k, count):
             chapter = reading(k, c, html)
             revision.update(serialized(chapter))
+            for verse in chapter['verses']:
+                clip = audio_manifest.get(verse['id'])
+                if clip is None:
+                    continue
+                audio_ids.add(verse['id'])
+                source = verse['sanskrit'].get('sa-Knda')
+                if (verse['status'] != 'text' or not source or verse.get('sanskritReadingUncertain')
+                        or hashlib.sha256(source.encode('utf-8')).hexdigest() != clip.get('sourceSha256')):
+                    raise ValueError(f"Audio source mismatch: {verse['id']}")
+                sha = clip['sha256']
+                url = f"/redesign-assets/audio/{verse['id'].replace('.', '-')}.{sha[:12]}.mp3"
+                if (not re.fullmatch(r'[a-f0-9]{64}', sha) or clip['url'] != url
+                        or clip['mediaType'] != 'audio/mpeg' or clip['language'] != 'sa'
+                        or clip['kind'] != 'synthetic-chant' or clip['generator'] != 'Vāgdhenu'
+                        or not math.isfinite(clip['durationSeconds']) or clip['durationSeconds'] <= 0
+                        or hashlib.sha256((out / url[1:]).read_bytes()).hexdigest() != sha):
+                    raise ValueError(f"Invalid audio clip: {verse['id']}")
+                verse['audio'] = clip
             chapters[k, c] = chapter
 
+    if audio_ids != set(audio_manifest):
+        raise ValueError("Orphaned verse audio entries")
     if len(chapters) != sum(counts):
         raise ValueError('Chapter count mismatch')
     rev = revision.hexdigest()
