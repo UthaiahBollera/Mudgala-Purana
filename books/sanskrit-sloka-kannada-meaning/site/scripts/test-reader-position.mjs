@@ -34,6 +34,21 @@ try {
     await page.$eval('#verse-25 a', el => el.click());
     await verse(25);
     assert.equal(new URL(page.url()).hash,'#verse-25');
+    const measurements=await page.evaluate(()=>{
+      const a=document.querySelector('#kh01-ch001-v025').closest('.single-verse-pair');
+      const b=document.querySelector('#kh01-ch001-v026').closest('.single-verse-pair');
+      const verse=a.querySelector('.review-sloka').getBoundingClientRect();
+      const meaning=a.querySelector('.review-meaning').getBoundingClientRect();
+      return {inside:meaning.top-verse.bottom,between:b.getBoundingClientRect().top-a.getBoundingClientRect().bottom,
+        overflow:document.documentElement.scrollWidth>innerWidth,oldButtons:!!document.querySelector('#smaller,#larger')};
+    });
+    assert.ok(measurements.inside>=15 && measurements.between>=28, JSON.stringify(measurements));
+    assert.equal(measurements.overflow,false);
+    assert.equal(measurements.oldButtons,false);
+    await page.select('#reader-type-size','1.2');
+    await verse(25);
+    assert.equal(await page.$eval('#reader-scroll',el=>el.style.getPropertyValue('--reading-scale')),'1.2');
+    await page.select('#reader-type-size','1');
     if (width===390 && process.env.READER_TEST_SCREENSHOT) {
       await page.screenshot({path:process.env.READER_TEST_SCREENSHOT});
     }
@@ -42,6 +57,11 @@ try {
   await go('khanda-4/4/#kh04-ch004-v012');
   await verse(12);
   assert.ok(await page.$('.packed-group .verse-label'));
+  await page.click('[data-mode="individual"]');
+  await verse(12);
+  assert.ok(await page.$('article#kh04-ch004-v012.single-verse-pair > .meaning'));
+  await page.click('[data-mode="grouped"]');
+  await verse(12);
   await page.$eval('.packed-meanings [data-meaning-for="kh04-ch004-v010"]', el => el.scrollIntoView({block:'start'}));
   await verse(10);
   await page.click('#copy-verse-link');

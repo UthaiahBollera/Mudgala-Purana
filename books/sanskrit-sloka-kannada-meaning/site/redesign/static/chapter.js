@@ -91,7 +91,14 @@
       const verses=[...group.children].filter(e=>e.matches('.review-sloka'));
       if(mode==='individual'){
         const meanings=new Map([...group.querySelectorAll('[data-meaning-for]')].map(e=>[e.dataset.meaningFor,e.closest('.review-meaning')]));
-        for(const v of verses){const m=meanings.get(v.id);if(m)v.after(m);}
+        for(const v of verses){
+          const m=meanings.get(v.id);
+          if(!m)continue;
+          const pair=document.createElement('article');
+          pair.className='single-verse-pair';
+          v.before(pair);pair.append(v,m);
+        }
+        group.querySelectorAll(':scope > hr').forEach(rule=>rule.remove());
       }else{
         const label=document.createElement('p');label.className='range-tag';label.textContent=decimal(group.getAttribute('aria-label')||'');group.prepend(label);
       }
@@ -117,8 +124,13 @@
       flush();
     }
     for(const item of chapter.querySelectorAll('article[id]')){
-      const m=item.querySelector('.meaning');if(m&&numberOf(item.id))m.dataset.meaningFor=item.id;
+      const m=item.querySelector('.meaning');
+      if(m&&numberOf(item.id)){
+        m.dataset.meaningFor=item.id;
+        if(mode==='individual')item.classList.add('single-verse-pair');
+      }
     }
+    pane.classList.toggle('reader-individual',mode==='individual');
     content.replaceChildren(chapter);refreshPositions();schedulePosition();
   }
   K.addEventListener('change',()=>location.assign(readingEdition.chapter(+K.value,1)));
@@ -140,9 +152,16 @@
     for(const x of modeButtons)x.setAttribute('aria-pressed',String(x===button));
     render();pane.scrollTop=top;align(ref);status.textContent=button.textContent;
   }));
-  function resize(delta){scale=Math.min(1.4,Math.max(.9,Math.round((scale+delta)*100)/100));pane.style.setProperty('--reading-scale',String(scale));status.textContent='ಅಕ್ಷರದ ಗಾತ್ರ '+Math.round(scale*100)+'%';}
-  document.querySelector('#smaller').addEventListener('click',()=>resize(-.1));
-  document.querySelector('#larger').addEventListener('click',()=>resize(.1));
+  document.querySelector('#reader-type-size').addEventListener('change',event=>{
+    const activeEntry=positions.findLast(x=>x.n===active && x.el.getBoundingClientRect().top<=pane.getBoundingClientRect().top+48);
+    const oldTop=activeEntry?.el.getBoundingClientRect().top;
+    scale=Number(event.currentTarget.value);
+    if(![.9,1,1.2,1.4].includes(scale))return;
+    pane.style.setProperty('--reading-scale',String(scale));
+    if(activeEntry)pane.scrollTop+=activeEntry.el.getBoundingClientRect().top-oldTop;
+    status.textContent=event.currentTarget.selectedOptions[0].textContent;
+    schedulePosition();
+  });
   readingEdition.remember('kn');document.body.classList.remove('no-enhancements');
   render();if(anchor())requestAnimationFrame(()=>align(anchor()));
 })();

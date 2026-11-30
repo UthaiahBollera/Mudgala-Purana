@@ -24,13 +24,15 @@
 </div>
 <div class="reader-actions">
 <div class="view-controls" role="group" aria-label="ಶ್ಲೋಕದ ವಿನ್ಯಾಸ"><button type="button" data-mode="grouped" aria-pressed="true">ಗುಂಪಾಗಿ</button><button type="button" data-mode="individual" aria-pressed="false">ಒಂದೊಂದಾಗಿ</button></div>
-<div class="size-controls" role="group" aria-label="ಅಕ್ಷರದ ಗಾತ್ರ"><button type="button" id="smaller" aria-label="A− ಅಕ್ಷರದ ಗಾತ್ರ ಕಡಿಮೆ ಮಾಡಿ">A−</button><button type="button" id="larger" aria-label="A+ ಅಕ್ಷರದ ಗಾತ್ರ ಹೆಚ್ಚಿಸಿ">A+</button></div>
+<select id="reader-type-size" aria-label="ಅಕ್ಷರದ ಗಾತ್ರ" autocomplete="off">
+<option value="1" selected>ಗಾತ್ರ: ಮಧ್ಯಮ</option><option value="1.2">ಗಾತ್ರ: ದೊಡ್ಡದು</option><option value="1.4">ಗಾತ್ರ: ಅತಿ ದೊಡ್ಡದು</option><option value="0.9">ಗಾತ್ರ: ಸಣ್ಣದು</option>
+</select>
 </div>
 </div>
 <div class="reader-context" data-reader-context>
 <div class="reader-location"><span>ಖಂಡ <b>[[KHANDA]]</b></span><span>ಅಧ್ಯಾಯ <b>[[CHAPTER]]</b></span><span id="reader-current-verse">ಅಧ್ಯಾಯ ಆರಂಭ</span></div>
 <button type="button" id="copy-verse-link" class="copy-verse-link" aria-label="ಶ್ಲೋಕದ ಕೊಂಡಿ ನಕಲಿಸಿ" hidden>
-<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .3l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7m2.4 4.7a4 4 0 0 0-6-.3l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7"/></svg>
+ಕೊಂಡಿ ನಕಲಿಸಿ
 </button>
 </div>
 <p id="reading-status" class="sr" aria-live="polite"></p>
