@@ -4,6 +4,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin
 import hashlib, json, os, re, shutil, runpy
+import xml.etree.ElementTree as ET
 import content_api
 
 site = Path(__file__).resolve().parents[1]
@@ -80,7 +81,7 @@ def adapt(s, template):
 
 def editorial(template, route, counterpart=None):
     s=adapt(read(template),template)
-    if counterpart and not preview:
+    if counterpart:
         en=route if not route.startswith('/kn/') else counterpart
         kn_route=route if route.startswith('/kn/') else counterpart
         links=''.join(f'<link rel="alternate" hreflang="{code}" href="{origin}{url}">' for code,url in [('en',en),('kn',kn_route),('x-default',en)])
@@ -130,7 +131,15 @@ def make_reader(k,c,text):
     shell=re.sub(r'<title>.*?</title>',f'<title>ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)} | ಮುದ್ಗಲ ಪುರಾಣ</title>',shell,count=1)
     desc=f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}, ಅಧ್ಯಾಯ {kn(c)}. ಕನ್ನಡ ಲಿಪಿಯ ಸಂಸ್ಕೃತ ಶ್ಲೋಕಗಳು ಮತ್ತು ಕನ್ನಡ ಅರ್ಥವನ್ನು ಉಚಿತವಾಗಿ ಓದಿ.'
     data={'@context':'https://schema.org','@type':'Chapter','name':f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}','position':c,'url':origin+route,'inLanguage':['sa-Knda','kn'],'isPartOf':{'@id':origin+book+'#book'}}
-    head=f'<meta name="description" content="{desc}"><script type="application/ld+json">{json.dumps(data,ensure_ascii=False)}</script>'
+    # Short, explicit hierarchy matching the navigable HTML links.
+    trail=[('ಮುದ್ಗಲ ಪುರಾಣ',book),('ಖಂಡ '+kn(k),khanda(k)),('ಅಧ್ಯಾಯ '+kn(c),route)]
+    breadcrumbs={'@context':'https://schema.org','@type':'BreadcrumbList','itemListElement':[
+        {'@type':'ListItem','position':i,'name':name,'item':origin+url}
+        for i,(name,url) in enumerate(trail,1)
+    ]}
+    head=(f'<meta name="description" content="{desc}">'
+          + ''.join(f'<script type="application/ld+json">{json.dumps(item,ensure_ascii=False)}</script>'
+                    for item in (data,breadcrumbs)))
     shell=shell.replace('</head>',head+'</head>',1)
     shell=shell.replace('class="reader-page"','class="reader-page no-enhancements" data-khanda="'+str(k)+'" data-chapter="'+str(c)+'"')
     shell=shell.replace('<a class="mast-brand" href="/">','<a class="mast-brand" href="'+book+'">')
@@ -149,6 +158,9 @@ def make_reader(k,c,text):
     def neighbor(item,label,cls=''):
         return f'<a class="chapter-link {cls}" href="{chapter(*item)}">{label}</a>' if item else '<span aria-hidden="true"></span>'
     shell=re.sub(r'<div class="chapter-end">.*?</div>',f'<div class="chapter-end">{neighbor(n,"ಮುಂದಿನ ಅಧ್ಯಾಯ")}</div>',shell,count=1,flags=re.S)
+    visible_trail=' · '.join(f'<a href="{url}">{name}</a>' if url != route
+                             else f'<span aria-current="page">{name}</span>' for name,url in trail)
+    shell=shell.replace('<article class="reader-content"',f'<nav class="chapter-breadcrumb" aria-label="ಓದುವ ಸ್ಥಳ">{visible_trail}</nav><article class="reader-content"',1)
     shell=re.sub(r'<nav class="reader-pagination".*?</nav>',f'<nav class="reader-pagination" aria-label="ಅಧ್ಯಾಯದ ಸಂಚರಣೆ">{neighbor(p,"ಹಿಂದಿನ ಅಧ್ಯಾಯ")}<a class="chapter-index" href="{khanda(k)}">{kn(c)} / {kn(counts[k-1])}</a>{neighbor(n,"ಮುಂದಿನ ಅಧ್ಯಾಯ")}</nav>',shell,count=1,flags=re.S)
     assert paragraph.findall(shell)==paragraph.findall(text),(k,c,'paragraph mismatch')
     write(route,shell)
@@ -212,9 +224,14 @@ for k,n in enumerate(counts,1):
         routes.append(make_reader(k,c,text))
         epub_chapters.append((k,c,f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}',text))
     print(f'Redesign Khanda {k}: {n} initial-HTML chapters')
-assert len(routes)==len(set(routes))==447
+assert len(routes)==len(set(routes))
+assert sum(counts)==sum(bool(re.fullmatch(re.escape(book)+r'khanda-\d+/\d+/',r)) for r in routes)
 assert all(file(r).is_file() for r in routes)
-(out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{origin}{p}</loc></url>' for p in routes)+'</urlset>')
+sitemap=ET.Element('urlset',xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
+for route in routes:
+    ET.SubElement(ET.SubElement(sitemap,'url'),'loc').text=origin+route
+# No build-time lastmod: only add meaningful content-change dates if known.
+ET.ElementTree(sitemap).write(out/'sitemap.xml',encoding='UTF-8',xml_declaration=True)
 
 # Safe public front matter and redirects preserve entry points without serving
 # the older facsimiles, artwork, or partial files. Tracked originals are untouched.
@@ -238,6 +255,15 @@ font=out/'book/assets/fonts/TiroKannada-Regular.woff2'
 license_path=out/'book/assets/fonts/TiroKannada-OFL.txt'
 runpy.run_path(str(site/'scripts'/'reading-epub.py'))['build_epub'](out/'book/mudgala-purana.epub',epub_chapters,font,license_path)
 assert not any((out/'book/assets').glob('source-pages/*'))
+
+# Old whole-khanda reader URLs stay readable (including bookmarked fragments).
+# The canonical chapter edition is the search entry point. Do not block crawling
+# of the old reader in robots.txt: crawlers need to see the noindex directive.
+for archive in (out/'sanskrit-kannada').glob('**/index.html'):
+    legacy_html=archive.read_text(encoding='utf-8')
+    assert '</head>' in legacy_html, archive
+    legacy_html=re.sub(r'<meta name="robots"[^>]*>', '', legacy_html)
+    archive.write_text(legacy_html.replace('</head>','<meta name="robots" content="noindex,follow"></head>',1),encoding='utf-8')
 
 (out/'robots.txt').write_text('User-agent: *\nAllow: /\n'+('' if preview else f'Sitemap: {origin}/sitemap.xml\n'))
 assert 'ಕ್ರಮವು ೩೪ರಿಂದ ನೇರವಾಗಿ ೩೬ಕ್ಕೆ ಸಾಗುತ್ತದೆ' in file(chapter(5,41)).read_text()

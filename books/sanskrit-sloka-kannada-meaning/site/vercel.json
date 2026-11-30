@@ -12,6 +12,21 @@
       ],
       "destination": "https://mudgalapurana.com/$1",
       "permanent": true
+    },
+    {
+      "source": "/kn/",
+      "destination": "/kn/mudgala-purana/",
+      "permanent": true
+    },
+    {
+      "source": "/prarambha/",
+      "destination": "/kn/mudgala-purana/prarambha/",
+      "permanent": true
+    },
+    {
+      "source": "/khanda-1/:chapter(1[0-8]|[1-9])/",
+      "destination": "/kn/mudgala-purana/khanda-1/:chapter/",
+      "permanent": true
     }
   ],
   "buildCommand": "npm run build",

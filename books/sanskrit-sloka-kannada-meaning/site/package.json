@@ -9,7 +9,7 @@
     "test": "node --test scripts/reader.test.mjs scripts/analytics.test.mjs",
     "downloads": "node scripts/print.mjs",
     "test:seo": "node --test scripts/seo.test.mjs",
-    "postbuild": "npm run test:seo && npm test && python3 scripts/test-review.py && python3 scripts/export-redesign.py && if [ \"$MUDGALA_PAGES_PREVIEW\" != \"1\" ]; then python3 scripts/test-content-api.py; fi",
+    "postbuild": "npm run test:seo && npm test && python3 scripts/test-review.py && python3 scripts/export-redesign.py && if [ \"$MUDGALA_PAGES_PREVIEW\" != \"1\" ]; then python3 scripts/test-content-api.py && python3 scripts/test-public-seo.py; fi",
     "validate": "npm run build",
     "test:browser": "node scripts/browser-smoke.mjs",
     "test:gate": "node scripts/test-gate.mjs",
