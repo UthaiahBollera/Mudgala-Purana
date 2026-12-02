@@ -57,12 +57,7 @@
       target.prepend(button);
       count++;
     }
-    if (count) {
-      const credit = document.createElement('p');
-      credit.className = 'verse-audio-credit';
-      credit.append('ಸಂಸ್ಕೃತ ಶ್ಲೋಕ ಪಠಣ: ', Object.assign(document.createElement('a'), {href:'https://prathosh.in/vagdhenu/', textContent:'Vāgdhenu'}), ' ಬಳಸಿ ರಚಿಸಿದ ಧ್ವನಿ.');
-      article.querySelector('h1')?.after(credit, announce);
-    }
+    if (count) article.querySelector('h1')?.after(announce);
   }
   fetch(path).then(response => response.ok ? response.json() : null).then(data => {
     if (!data?.verses) return;
