@@ -39,16 +39,51 @@ try {
     const chapter=JSON.parse(await fs.readFile(path.join(root,first.apiUrl),'utf8'));
     routes.push({url:first.webUrl,selector:'#'+chapter.verses.find(v=>v.status==='text').anchor,lang:edition.code});
   }
-  for(const {url,selector,lang} of routes) {
-    const r=await page.goto(origin+url,{waitUntil:'load'});
-    assert.equal(r?.status(),200,url);
-    const info=await page.evaluate(s=>({has:!!document.querySelector(s),lang:document.documentElement.lang,
-      overflow:document.documentElement.scrollWidth>innerWidth+1}),selector);
-    assert.ok(info.has,url+' verse missing');
-    assert.equal(info.overflow,false,url+' overflows the mobile viewport');
-    if(lang) assert.equal(info.lang,lang,url);
+  for(const width of [320, 390, 1280]){
+    await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+    for(const {url,selector,lang} of routes) {
+      const r=await page.goto(origin+url,{waitUntil:'load'});
+      assert.equal(r?.status(),200,url);
+      const info=await page.evaluate(s=>({has:!!document.querySelector(s),lang:document.documentElement.lang,
+        overflow:document.documentElement.scrollWidth>innerWidth+1,
+        headings:document.querySelectorAll('h1').length,
+        missingLabels:[...document.querySelectorAll('.reader-toolbar select,.reader-toolbar button')]
+          .filter(e=>!e.getAttribute('aria-label')&&!e.textContent.trim()).length}),selector);
+      assert.ok(info.has,url+' verse missing');
+      assert.equal(info.overflow,false,url+' overflows at '+width);
+      assert.equal(info.headings,1,url+' must have one primary heading');
+      assert.equal(info.missingLabels,0,url+' unnamed reader controls');
+      if(lang) assert.equal(info.lang,lang,url);
+    }
   }
-  console.log('Checked '+routes.length+' public reading routes on mobile.');
+  // The first tab stop must be the skip link and keyboard must operate zoom.
+  const read=routes.find(x=>x.lang==='hi')||routes.find(x=>x.lang==='kn');
+  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+  const wanted='kh01-ch001-v004';
+  await page.goto(origin+read.url,{waitUntil:'load'});
+  await page.keyboard.press('Tab');
+  assert.equal(await page.$eval(':focus',e=>e.getAttribute('href')),'#main');
+  await page.focus('#larger');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#reader-scroll').style.getPropertyValue('--reading-scale')==='1.1');
+  await page.goto(origin+read.url+'#'+wanted,{waitUntil:'load'});
+  await page.waitForFunction((code,hash)=>{
+    const row=JSON.parse(localStorage.getItem('mudgala.reading-position.v1')||'{}')[code];
+    return row?.anchor===hash;
+  },{timeout:4000},read.lang,wanted);
+  await page.goto(origin+'/'+read.lang+'/mudgala-purana/',{waitUntil:'load'});
+  assert.ok((await page.$eval('[data-resume-edition]',el=>el.getAttribute('href'))).endsWith('#'+wanted));
+  await page.goto(origin+'/',{waitUntil:'load'});
+  assert.ok((await page.$eval('[data-hero-read]',el=>el.getAttribute('href'))).endsWith('#'+wanted));
+  // Download checks prove file signatures without copying the whole PDF.
+  for(const [name,magic] of [['mudgala-purana-nine-khandas-kannada.pdf','%PDF-'],['mudgala-purana.epub','PK']]){
+    const f=await fs.open(path.join(root,'book',name),'r');
+    try {
+      const b=Buffer.alloc(magic.length); await f.read(b,0,b.length,0);
+      assert.equal(b.toString(),magic,name);
+    } finally { await f.close(); }
+  }
+  console.log('Checked '+routes.length+' reading routes at three widths, keyboard controls, saved verse, and download signatures.');
 } finally {
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));

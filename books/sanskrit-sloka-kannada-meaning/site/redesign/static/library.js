@@ -25,4 +25,8 @@ document.querySelectorAll('[data-edition]').forEach(link=>{
 document.querySelectorAll('[data-chapters]').forEach(link=>{
   if(passage&&(chosen||fallback))link.href=readingEdition.url(chosen||fallback,passage);
 });
-if(chosen)document.querySelectorAll('.mast-read,[data-hero-read]').forEach(link=>{link.href=readingEdition.url(chosen,passage);});
+if(chosen)document.querySelectorAll('.mast-read,[data-hero-read]').forEach(link=>{
+  const resume=passage?null:readingEdition.resume(chosen.code);
+  link.href=resume||readingEdition.url(chosen,passage);
+  if(resume&&link.hasAttribute('data-hero-read'))link.textContent='Continue reading';
+});

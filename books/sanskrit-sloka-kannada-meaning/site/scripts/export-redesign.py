@@ -53,6 +53,10 @@ def write(route, s):
                  f'<button type="button" data-cookie-choice="0">{reject}</button></div></section>'
                  f'<button type="button" class="cookie-settings" data-cookie-settings aria-controls="cookie-banner" aria-expanded="false">{settings}</button></aside>')
         s = s.replace('</body>', panel+'</body>', 1)
+    match = re.fullmatch(r'/([a-z]{2,3})/mudgala-purana/', route)
+    if match:
+        s = s.replace('class="button download-primary" href=', f'class="button download-primary" data-resume-edition="{match[1]}" href=', 1)
+        s = s.replace('</head>', f'<script defer src="{assets}reading-edition.js"></script></head>', 1)
     target.write_text(s.replace('</head>', robots + canonical + '<link rel="icon" type="image/svg+xml" href="/redesign-assets/ganesha-mark.svg"></head>', 1), encoding='utf-8')
 
 mapping = {
@@ -153,7 +157,8 @@ def make_reader(k,c,text,has_audio=False,code='kn',cfg=None,available=None,alter
     shell=shell.replace('href="https://mudgalapurana.com/sanskrit-kannada/khanda-1/"',f'href="{base}"')
     if not default:
         shell=shell.replace('href="/kn/about-the-purana/"','href="/about-the-purana/"').replace('href="/kn/our-mission/"','href="/our-mission/"')
-        choices=[(code,cfg['name'],route),( 'kn','ಕನ್ನಡ',chapter(k,c)),*alternate]
+    if not default or alternate:
+        choices=([(code,cfg['name'],route),('kn','ಕನ್ನಡ',chapter(k,c))] if not default else [('kn','ಕನ್ನಡ',route)]) + list(alternate or [])
         options=''.join(f'<option value="{l}" lang="{l}" data-url="{u}"{(" selected" if l==code else "")}>{escape(n)}</option>' for l,n,u in choices)
         shell=shell.replace('<option value="kn" lang="kn">ಕನ್ನಡ</option>',options,1)
     vols={i:list(range(1,n+1)) for i,n in enumerate(counts,1)} if default else available
@@ -241,12 +246,33 @@ for k,n in enumerate(counts,1):
     for c in range(1,n+1):
         chapter_data = content_api.load(out,k,c)
         text = chapter_data['readerHtml']
-        routes.append(make_reader(k,c,text,any('audio' in verse for verse in chapter_data['verses'])))
+        alternates=[(l,translated_editions.CONFIG[l]['name'],translated_editions.paths(l,k,c)[0])
+                    for l,items in localized_editions.items() if (k,c) in items]
+        routes.append(make_reader(k,c,text,any('audio' in verse for verse in chapter_data['verses']),alternate=alternates))
         epub_chapters.append((k,c,f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}',text))
     print(f'Redesign Khanda {k}: {n} initial-HTML chapters')
 assert len(routes)==len(set(routes))==447
 routes.extend(translated_editions.render(out,localized_editions,adapt(read("kn/index.html"),"kn/index.html"),kn_shell,section_over,write,make_reader))
 assert all(file(r).is_file() for r in routes)
+# Declare only real, reciprocal variants of an edition or exact chapter.
+if not preview and localized_editions:
+    groups = [{ 'kn': book, **{l: translated_editions.paths(l)[0] for l in localized_editions}}]
+    by_chapter = {}
+    for l, chapters in localized_editions.items():
+        for k,c in chapters:
+            by_chapter.setdefault((k,c), {'kn':chapter(k,c)})[l] = translated_editions.paths(l,k,c)[0]
+    groups.extend(by_chapter.values())
+    valid_routes = set(routes)
+    for group in groups:
+        assert all(route in valid_routes for route in group.values())
+        tags = ''.join(f'<link rel="alternate" hreflang="{l}" href="{origin}{route}">' for l,route in sorted(group.items()))
+        for route in group.values():
+            target = file(route)
+            page = target.read_text(encoding='utf-8')
+            assert 'hreflang=' not in page and page.count('</head>') == 1, route
+            target.write_text(page.replace('</head>',tags+'</head>',1),encoding='utf-8')
+
+
 (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{origin}{p}</loc></url>' for p in routes)+'</urlset>')
 
 # Safe public front matter and redirects preserve entry points without serving
