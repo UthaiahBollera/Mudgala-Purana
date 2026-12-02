@@ -134,6 +134,8 @@ def make_reader(k,c,text,has_audio=False,code='kn',cfg=None,available=None,alter
     route=path(k,c)
     shell=adapt(read('reader.html'),'reader.html')
     shell=shell.replace('reader-scroll.js','chapter.js')
+    if not default:
+        shell = re.sub(r'<link rel="preload" href="/book/assets/fonts/TiroKannada-Regular\.woff2"[^>]*>\n?', '', shell, count=1)
     shell=re.sub(r'<div class="review">.*?</div>','',shell,count=1,flags=re.S)
     num=kn if default else str
     heading=f'ಖಂಡ {num(k)} · ಅಧ್ಯಾಯ {num(c)}'

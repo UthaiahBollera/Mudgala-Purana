@@ -121,3 +121,23 @@ for ed in extra:
     assert ed['chapterCount']==chapters
     assert not detail['downloads']
     print(f'PASS: {code} has {chapters} matching, linkable translated chapters.')
+
+# Each declared language alternate must be a self-canonical, reciprocal counterpart.
+import os
+if os.environ.get('VERCEL_ENV') == 'production' and extra:
+    def web(path): return (out/path.strip('/')/'index.html').read_text(encoding='utf-8')
+    groups = [{'kn':edition['webUrl'], **{x['code']:x['webUrl'] for x in extra}}]
+    translated_chapters = {}
+    for lang in extra:
+        for vol in get(lang['apiUrl'])['khandas']:
+            for ch in get(vol['apiUrl'])['chapters']:
+                k,c=vol['number'],ch['number']
+                group=translated_chapters.setdefault((k,c),{'kn':translated.paths('kn',k,c)[0]})
+                group[lang['code']]=ch['webUrl']
+    groups.extend(translated_chapters.values())
+    for group in groups:
+        for page in group.values():
+            html=web(page)
+            assert dict(re.findall(r'<link rel="alternate" hreflang="([a-z]+)" href="https://mudgalapurana.com([^"]+)">',html)) == group
+            assert f'<link rel="canonical" href="https://mudgalapurana.com{page}">' in html
+    print(f'PASS: {len(groups)} reciprocal language variant groups.')
