@@ -38,7 +38,10 @@
             "schema": {
               "type": "string",
               "enum": [
-                "kn"
+                "kn",
+                "sa",
+                "en",
+                "hi"
               ]
             }
           }
@@ -71,7 +74,10 @@
             "schema": {
               "type": "string",
               "enum": [
-                "kn"
+                "kn",
+                "sa",
+                "en",
+                "hi"
               ]
             }
           },
@@ -113,7 +119,10 @@
             "schema": {
               "type": "string",
               "enum": [
-                "kn"
+                "kn",
+                "sa",
+                "en",
+                "hi"
               ]
             }
           },
@@ -349,11 +358,7 @@
                 "type": "string",
                 "pattern": "^/"
               }
-            },
-            "required": [
-              "pdf",
-              "epub"
-            ]
+            }
           }
         },
         "required": [
