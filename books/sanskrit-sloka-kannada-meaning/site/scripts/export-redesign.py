@@ -165,6 +165,29 @@ shutil.copytree(site/'redesign/static',out/'redesign-assets',dirs_exist_ok=True)
 source=site/'downloads'/pdf
 assert hashlib.sha256(source.read_bytes()).hexdigest()=='c6a9807cef0e58ccd3ca49e4fd72cb074980b92963ac290573b43472b804752a'
 shutil.copyfile(source,out/'book'/pdf)
+khanda_pdfs = site/'downloads/khandas'
+pdf_inventory = json.loads((khanda_pdfs/'manifest.json').read_text())
+assert [row['khanda'] for row in pdf_inventory] == list(range(1, 10))
+last_page = 1
+for row in pdf_inventory:
+    filename = f"mudgala-purana-khanda-{row['khanda']}-kannada.pdf"
+    assert row['file'] == filename and row['first'] == last_page + 1 and row['last'] >= row['first']
+    file_path = khanda_pdfs/filename
+    assert hashlib.sha256(file_path.read_bytes()).hexdigest() == row['sha256']
+    shutil.copyfile(file_path, out/'book'/filename)
+    last_page = row['last']
+assert last_page == 2859
+
+def khanda_pdf_actions(row):
+    k = row['khanda']
+    url = '/book/' + row['file']
+    return (
+        f'<li><span>Khanda {k}</span><div class="download-actions">'
+        f'<a class="download-link" href="{url}" target="_blank" rel="noopener" aria-label="View PDF for Khanda {k}">View PDF</a>'
+        f'<a class="download-link" href="{url}" download aria-label="Download PDF for Khanda {k}">Download PDF</a>'
+        '</div></li>'
+    )
+
 
 # Private review source and legacy quality gates remain intact; the web export
 # for this branch does not serve review artifacts, nor point visitors at them.
@@ -195,6 +218,8 @@ sections=re.findall(r'<div class="book-panel" id="(buy|downloads)">(.*?)</div>\s
 for name,inner in sections:
     inner=re.sub(r'<h2>.*?</h2>','',inner,count=1,flags=re.S)
     title,desc=('Free Downloads','Read or download all nine khandas of the Kannada edition as a PDF or EPUB.') if name=='downloads' else ('Buy a Printed Copy','Check print availability for the Mudgala Purana or print a copy using the free PDF.')
+    if name=='downloads':
+        inner += '<section aria-labelledby="by-khanda"><h2 id="by-khanda">PDFs by Khanda</h2><ol class="khanda-pdf-list">' + ''.join(map(khanda_pdf_actions, pdf_inventory)) + '</ol></section>'
     if name=='buy':inner=inner.replace('href="#languages"','href="/#languages"')+'<p><a href="/downloads/">Get the free print-ready PDF</a></p>'
     write('/'+name+'/',section_over(en,title,desc,inner))
 assert {n for n,_ in sections}=={'buy','downloads'}

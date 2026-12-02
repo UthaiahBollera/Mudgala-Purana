@@ -124,3 +124,7 @@
 .masthead :is(a,summary):focus-visible {outline-color:#fff}
 .masthead .mast-menu a:focus-visible {outline-color:var(--focus)}
 @media(forced-colors:active){.masthead :is(a,summary):focus-visible,.masthead .mast-menu a:focus-visible{outline-color:Highlight}}
+
+.khanda-pdf-list {list-style:none;padding:0;margin:0}
+.khanda-pdf-list li {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:16px;border-bottom:1px solid var(--line)}
+.khanda-pdf-list .download-actions {gap:4px 18px}
