@@ -1,5 +1,8 @@
 (() => {
-  const path = document.currentScript?.dataset.api;
+  const options = document.currentScript?.dataset;
+  const path = options?.api;
+  const audioLabel = options?.audioLabel || 'ಶ್ಲೋಕ {verse} ಧ್ವನಿ (ಪ್ಲೇ ಅಥವಾ ವಿರಾಮ)';
+  const audioError = options?.audioError || 'ಧ್ವನಿಯನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
   const article = document.querySelector('#chapter-content');
   if (!path || !article) return;
   const player = new Audio();
@@ -23,7 +26,7 @@
   };
   player.addEventListener('pause', () => reset());
   player.addEventListener('ended', () => { metric('finished'); reset(); });
-  player.addEventListener('error', () => reset('ಧ್ವನಿಯನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'));
+  player.addEventListener('error', () => reset(audioError));
   window.addEventListener('pagehide', () => player.pause());
   function mount(verses) {
     if (active && !article.contains(active)) { player.pause(); reset(); active = null; }
@@ -38,7 +41,7 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'verse-audio-play';
-      button.setAttribute('aria-label', `ಶ್ಲೋಕ ${verse.number} ಧ್ವನಿ (ಪ್ಲೇ ಅಥವಾ ವಿರಾಮ)`);
+      button.setAttribute('aria-label', audioLabel.replace('{verse}', String(verse.number)));
       button.setAttribute('aria-pressed', 'false');
       button.textContent = '▶';
       button.dataset.verseAudio = verse.id;
@@ -65,7 +68,7 @@
             button.textContent = '⏸';
           }
         } catch (error) {
-          if (active === button && error.name !== 'AbortError') { metric('error'); reset('ಧ್ವನಿಯನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'); }
+          if (active === button && error.name !== 'AbortError') { metric('error'); reset(audioError); }
         }
       });
       target.prepend(button);

@@ -146,9 +146,14 @@ def make_reader(k,c,text,has_audio=False,code='kn',cfg=None,available=None,alter
     data={'@context':'https://schema.org','@type':'Chapter','name':chapter_name,'position':c,'url':origin+route,'inLanguage':[script,code],'isPartOf':{'@id':origin+base+'#book'}}
     head=f'<meta name="description" content="{escape(desc,quote=True)}"><script type="application/ld+json">{json.dumps(data,ensure_ascii=False)}</script>'
     if has_audio:
+        audio_api=content_api.api_path(k,c) if default else translated_editions.paths(code,k,c)[1]
+        audio_attrs=''
+        if not default:
+            label,error=edition_ui.AUDIO_TEXT[code]
+            audio_attrs=f' data-audio-label="{escape(label,quote=True)}" data-audio-error="{escape(error,quote=True)}"'
         head += ('<link rel="stylesheet" href="/redesign-assets/verse-audio.css">'
                  '<script defer src="/redesign-assets/verse-audio-cache.js"></script>'
-                 f'<script defer src="/redesign-assets/verse-audio.js" data-api="{content_api.api_path(k,c)}"></script>')
+                 f'<script defer src="/redesign-assets/verse-audio.js" data-api="{audio_api}"{audio_attrs}></script>')
     shell=shell.replace('</head>',head+'</head>',1)
     extra='' if default else f' data-edition="{code}" data-verse-label="{edition_ui.label(code,"ಶ್ಲೋಕ")}" data-size-label="{edition_ui.label(code,"ಅಕ್ಷರದ ಗಾತ್ರ")}"'
     shell=shell.replace('class="reader-page"',f'class="reader-page no-enhancements" data-khanda="{k}" data-chapter="{c}"'+extra)

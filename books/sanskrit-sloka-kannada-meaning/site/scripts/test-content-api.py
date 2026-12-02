@@ -78,6 +78,7 @@ import translated_editions as translated
 original='ಧ್ಯಾಯೇ ಸ್ಥಿರೇಣ ಚಿತ್ತೇನ ಗಣೇಶಂ ಸರ್ವಸಿದ್ಧಿದಮ್ । ಬುದ್ಧಿಪ್ರಕಾಶಕಂ ಪೂರ್ಣಂ ಯೋಗಿನಾಂ ಹೃದಿ ಸಂಸ್ಥಿತಮ್ ॥೧॥'
 assert translated.roman(translated.deva(original)) == 'Dhyāye sthireṇa cittena Gaṇeśaṁ sarvasiddhidam | Buddhiprakāśakaṁ pūrṇaṁ yogināṁ hṛdi saṁsthitam ||1||'
 assert translated.deva('ಶ್ರೀಗಣೇಶಃ ೤ ಶ್ಲೋಕಃ ೥೧೥') == 'श्रीगणेशः । श्लोकः ॥१॥'
+audio_policy=translated.audio_allowlist(Path(__file__).resolve().parents[1]/'redesign/translated-audio.json')
 for ed in extra:
     code=ed['code']
     script='sa-Latn' if code=='en' else 'sa-Deva'
@@ -105,7 +106,14 @@ for ed in extra:
             assert 'हिन्दी अर्थ' not in page
             assert [x for x in re.findall(r'<option[^>]+data-url="([^"]+)"',page)
                     if not (out / x.strip('/') / 'index.html').is_file()]==[]
-            for pair in doc['verses']:
+            share_audio=doc['id'] in audio_policy.get(code,())
+            clips=[x for x in doc['verses'] if 'audio' in x]
+            assert bool(clips)==('verse-audio.js' in page and 'verse-audio-cache.js' in page)
+            assert not clips or f'data-api="{doc["apiUrl"]}"' in page
+            for pair, original_pair in zip(doc['verses'],src['verses'],strict=True):
+                assert pair.get('audio')==(original_pair.get('audio') if share_audio else None)
+                if pair['id']=='1.1.29':
+                    assert 'audio' not in pair
                 assert f'id="{pair["anchor"]}"' in page
                 if pair['status']=='text':
                     assert pair['sanskrit'][script] in unescape(page)

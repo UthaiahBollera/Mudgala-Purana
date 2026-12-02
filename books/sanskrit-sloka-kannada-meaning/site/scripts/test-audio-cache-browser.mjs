@@ -3,6 +3,9 @@ import puppeteer from 'puppeteer-core';
 
 const root=process.env.MUDGALA_AUDIO_TEST_ORIGIN || 'http://127.0.0.1:4192';
 const chapter=root+'/kn/mudgala-purana/khanda-1/1/';
+const locale=process.env.MUDGALA_AUDIO_REPLAY_LANG || 'kn';
+assert.match(locale,/^[a-z]{2}$/);
+const replayChapter=root+'/'+locale+'/mudgala-purana/khanda-1/1/';
 const selector='#kh01-ch001-v004 button.verse-audio-play';
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||
  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,
@@ -39,8 +42,13 @@ try {
     if(r.url().includes('/redesign-assets/audio/')){blocked++;return r.abort();}
     return r.continue();
   });
-  await replay.goto(chapter,{waitUntil:'networkidle0'});
+  await replay.goto(replayChapter,{waitUntil:'networkidle0'});
   await replay.waitForSelector(selector);
+  assert.equal(await replay.$$eval('.verse-audio-play', buttons => buttons.length), 58);
+  assert.equal(await replay.$('#kh01-ch001-v029 .verse-audio-play'), null);
+  if(locale==='en') assert.match(await replay.$eval(selector,e=>e.getAttribute('aria-label')),/^Shloka 4 audio/);
+  if(locale==='hi') assert.match(await replay.$eval(selector,e=>e.getAttribute('aria-label')),/^श्लोक 4/);
+  if(locale==='sa') assert.match(await replay.$eval(selector,e=>e.getAttribute('aria-label')),/^श्लोकस्य 4/);
   await replay.click(selector);
   await replay.waitForFunction(sel=>document.querySelector(sel)?.getAttribute('aria-pressed')==='true',{timeout:8000},selector);
   assert.equal(blocked,0);
@@ -50,11 +58,11 @@ try {
   // A blocked storage API should not block ordinary streaming.
   const fallback=await browser.newPage();
   await fallback.evaluateOnNewDocument(()=>Object.defineProperty(window,'indexedDB',{get(){throw new Error('Storage blocked');}}));
-  await fallback.goto(chapter,{waitUntil:'domcontentloaded'});
+  await fallback.goto(replayChapter,{waitUntil:'domcontentloaded'});
   await fallback.waitForSelector(selector);
   await fallback.click(selector);
   await fallback.waitForFunction(sel=>document.querySelector(sel)?.getAttribute('aria-pressed')==='true',{timeout:8000},selector);
-  console.log('PASS: audio stored after play, replayed from IndexedDB in a fresh tab with MP3 network blocked, and streamed when IndexedDB was blocked.');
+  console.log(`PASS: Kannada audio replayed in ${locale} using the shared IndexedDB cache with MP3 network blocked; streaming fallback worked; unrecorded verse stayed silent.`);
 } finally {
   await browser.close();
 }

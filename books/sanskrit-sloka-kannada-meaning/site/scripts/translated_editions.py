@@ -120,9 +120,29 @@ def home_cards(page, editions):
         assert n==1,(code,'missing language card')
     return page
 
+def audio_allowlist(path):
+    """Opt translated editions into the existing verified Kannada API tracks.
+
+    A missing edition or chapter grants no access. No locales generate or store
+    their own copy of the Sanskrit recordings.
+    """
+    data=json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(data,dict):
+        raise ValueError('Translated audio policy must map edition to chapter IDs')
+    result={}
+    for code, chapters in data.items():
+        if (code not in CONFIG or not isinstance(chapters,list)
+                or any(not isinstance(ch,str) or not re.fullmatch(r'[1-9]\.[1-9][0-9]*',ch) for ch in chapters)
+                or len(chapters)!=len(set(chapters))):
+            raise ValueError(f'Invalid translated audio policy for {code}')
+        result[code]=frozenset(chapters)
+    return result
+
+
 def render(out, editions, edition_template, list_template, section_over, write, make_reader):
     summaries=[]
     routes=[]
+    audio_chapters=audio_allowlist(Path(__file__).resolve().parents[1]/'redesign'/'translated-audio.json')
     for code,chapters in editions.items():
         cfg=CONFIG[code]
         web,endpoint=paths(code)
@@ -158,6 +178,7 @@ def render(out, editions, edition_template, list_template, section_over, write, 
             for c in cs:
                 source, doc = chapters[k,c]
                 ch=nav(code,k,c)
+                share_audio=ch['id'] in audio_chapters.get(code,())
                 j=sequence.index((k,c))
                 prev=nav(code,*sequence[j-1]) if j else None
                 following=nav(code,*sequence[j+1]) if j+1<len(sequence) else None
@@ -174,6 +195,8 @@ def render(out, editions, edition_template, list_template, section_over, write, 
                         meaning=doc['meanings'][v['id']]
                         sloka=roman(sloka) if code=='en' else sloka
                         v.update(sanskrit={script:sloka},translations={code:meaning})
+                        if share_audio and 'audio' in v0:
+                            v['audio']=v0['audio']
                         body+=f'<p class="verse" lang="{script}"><a class="num" href="#{v["anchor"]}">{v["number"]}</a> {escape(sloka)}</p><p class="meaning" lang="{code}"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
                         if v.get('sanskritReadingUncertain') or v.get('translationReadingUncertain'):
                             body+=f'<p><small>{cfg["uncertain"]}</small></p>'
@@ -185,7 +208,8 @@ def render(out, editions, edition_template, list_template, section_over, write, 
                 body+='</section>'
                 others=[(l,CONFIG[l]['name'],paths(l,k,c)[0]) for l,records in editions.items()
                         if l!=code and (k,c) in records]
-                routes.append(make_reader(k,c,body,code=code,cfg=cfg,available=volumes,alternate=others))
+                routes.append(make_reader(k,c,body,has_audio=any('audio' in v for v in verses),
+                                          code=code,cfg=cfg,available=volumes,alternate=others))
                 api.emit(out,ch['apiUrl'],dict(**meta,**ch,khanda=k,verses=verses,blocks=blocks,
                          languages=lang,readerHtml=body,previous=prev,next=following))
         write(web,edition_ui.edition_shell(edition_template,code,cfg,web,web+'chapters/',

@@ -45,6 +45,12 @@ EDITION = {
     'hi': ('हिन्दी संस्करण', 'खण्ड', 'अध्याय'),
     'sa': ('संस्कृतसंस्करणम्', 'खण्डाः', 'अध्यायाः'),
 }
+AUDIO_TEXT = {
+    'en': ('Shloka {verse} audio (play or pause)', 'Audio could not play. Try again.'),
+    'hi': ('श्लोक {verse} की ध्वनि (चलाएँ या रोकें)', 'ध्वनि नहीं चल सकी। फिर कोशिश करें।'),
+    'sa': ('श्लोकस्य {verse} ध्वनिः (चालयतु वा विरमयतु)', 'ध्वनिः न चालितः। पुनः प्रयतताम्।'),
+}
+
 # Only visible text and quoted UI attributes are translated. Run once after
 # structural slots are filled, so e.g. “text size” cannot match inside a label.
 _PATTERN = re.compile('|'.join(re.escape(t) for t in sorted(TEXT, key=len, reverse=True)))
