@@ -5,7 +5,8 @@
 @media(max-width:630px){.reader-shell{padding-top:5px;padding-bottom:5px}.reader-toolbar{gap:4px;padding:3px 0 6px}.reader-pickers,.reader-actions{gap:5px}.reader-pickers select,.reader-actions button{min-height:36px;padding:3px 6px}.reader-pickers label,.reader-pagination button{font-size:.77rem}.reader-page .mast-inner{min-height:54px}.reader-page>.review{display:none}.reader-content,.chapter-end{padding-inline:14px}.reader-pagination button{min-height:39px}}
 
 /* Real links and selectable reading text remain available without JavaScript. */
-.no-enhancements .reader-toolbar{display:none}
+/* Reserve the existing controls' space before the deferred reader initializes. */
+.no-enhancements .reader-toolbar{visibility:hidden;pointer-events:none}
 .chapter-title{font:700 clamp(1.35rem,4vw,2.35rem)/1.4 var(--serif);margin-bottom:12px;color:var(--wine)}
 .chapter-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:4px 10px;text-decoration:none;color:var(--wine);border:1px solid var(--control-border);background:var(--surface);border-radius:4px;font-size:.86rem}
 .chapter-link:hover{background:var(--panel)}

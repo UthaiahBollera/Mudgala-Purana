@@ -133,6 +133,7 @@ def make_reader(k,c,text,has_audio=False):
     head=f'<meta name="description" content="{desc}"><script type="application/ld+json">{json.dumps(data,ensure_ascii=False)}</script>'
     if has_audio:
         head += ('<link rel="stylesheet" href="/redesign-assets/verse-audio.css">'
+                 '<script defer src="/redesign-assets/verse-audio-cache.js"></script>'
                  f'<script defer src="/redesign-assets/verse-audio.js" data-api="{content_api.api_path(k,c)}"></script>')
     shell=shell.replace('</head>',head+'</head>',1)
     shell=shell.replace('class="reader-page"','class="reader-page no-enhancements" data-khanda="'+str(k)+'" data-chapter="'+str(c)+'"')

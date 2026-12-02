@@ -4,7 +4,12 @@
   if (!path || !article) return;
   const player = new Audio();
   player.preload = 'none';
-  let active = null;
+  let active = null, objectUrl = null;
+  const cached = new Map();
+  const cache = window.mudgalaAudioCache;
+  const releaseObjectUrl = () => {
+    if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  };
   const metric = detail => document.dispatchEvent(new CustomEvent('mp-audio-state',{detail}));
   const announce = document.createElement('div');
   announce.className = 'verse-audio-message';
@@ -40,16 +45,22 @@
       button.addEventListener('click', async () => {
         if (active === button && !player.paused) { metric('paused'); player.pause(); return; }
         metric('requested');
-        if (active !== button || player.error) {
+        const blob = cached.get(clip.sha256);
+        if (active !== button || player.error || (blob && !objectUrl && player.ended)) {
           player.pause();
           reset();
           active = button;
-          player.src = url.href;
+          releaseObjectUrl();
+          if (blob) objectUrl = URL.createObjectURL(blob);
+          player.src = objectUrl || url.href;
         }
         try {
           await player.play();
           if (active === button && !player.paused) {
             metric('started');
+            if (!blob && cache) void cache.remember(clip).then(data => {
+              if (data) cached.set(clip.sha256,data);
+            });
             button.setAttribute('aria-pressed', 'true');
             button.textContent = '⏸';
           }
@@ -64,6 +75,9 @@
   }
   fetch(path).then(response => response.ok ? response.json() : null).then(data => {
     if (!data?.verses) return;
+    if (cache) void cache.read(data.verses.map(v=>v.audio).filter(Boolean)).then(items=>{
+      for (const [sha,blob] of items) cached.set(sha,blob);
+    });
     mount(data.verses);
     // The chapter layout switch replaces only the chapter section. Reapply the
     // controls without touching the reader's unchanged Sanskrit or translations.
