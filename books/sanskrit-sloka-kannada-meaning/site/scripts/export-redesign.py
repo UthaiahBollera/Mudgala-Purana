@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urljoin
 import hashlib, json, os, re, shutil, runpy
 import content_api
+import translated_editions
 
 site = Path(__file__).resolve().parents[1]
 out = site / 'out'
@@ -174,7 +175,6 @@ if private.exists():shutil.rmtree(private)
 for path in private.parent.glob('review.*'):
     if path.is_file():path.unlink()
 home=adapt(read('index.html'),'index.html')
-write('/',home)
 editorial('about.html','/about-the-purana/','/kn/about-the-purana/')
 editorial('mission.html','/our-mission/','/kn/our-mission/')
 editorial('kn/about.html','/kn/about-the-purana/','/about-the-purana/')
@@ -205,6 +205,10 @@ write(book+'chapters/',section_over(kn_shell,'ಖಂಡಗಳು ಮತ್ತು
 # indexable web reader and EPUB from those exact same versioned chapter files.
 content_api.build(out, counts, get_chapters, json.loads((site / 'redesign/verse-audio.json').read_text()))
 shutil.copyfile(site / 'docs/content-api.openapi.json', out / 'api/v1/openapi.json')
+# Only source-pinned, complete translations receive discovery links.
+localized_editions=translated_editions.load(out,site/'redesign'/'content'/'editions')
+write('/', translated_editions.home_cards(home,localized_editions))
+
 epub_chapters=[]
 routes=['/','/about-the-purana/','/our-mission/','/kn/about-the-purana/','/kn/our-mission/','/downloads/','/buy/',book,book+'chapters/',book+'prarambha/']
 for k,n in enumerate(counts,1):
@@ -218,6 +222,7 @@ for k,n in enumerate(counts,1):
         epub_chapters.append((k,c,f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}',text))
     print(f'Redesign Khanda {k}: {n} initial-HTML chapters')
 assert len(routes)==len(set(routes))==447
+routes.extend(translated_editions.render(out,localized_editions,en,section_over,write))
 assert all(file(r).is_file() for r in routes)
 (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{origin}{p}</loc></url>' for p in routes)+'</urlset>')
 
@@ -270,7 +275,7 @@ class Audit(HTMLParser):
             if k in a:self.refs.append(a[k])
 aliases={r:Audit(file(r).read_text()) for r in routes}
 for route,audit in aliases.items():
-    assert audit.h1==1 and audit.page_lang in ('kn','en') and audit.noindex==preview, route
+    assert audit.h1==1 and audit.page_lang in ('kn','en','sa','hi') and audit.noindex==preview, route
     for link in audit.refs:
         url=urlsplit(urljoin(origin+route,link))
         if url.netloc!=urlsplit(origin).netloc:continue

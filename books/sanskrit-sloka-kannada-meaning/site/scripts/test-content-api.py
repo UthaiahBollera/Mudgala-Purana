@@ -15,8 +15,9 @@ def get(path):
     return json.loads((out / path[1:]).read_text(encoding='utf-8'))
 
 catalog = get(base + '/catalog.json')
-assert catalog['apiVersion'] == 1 and len(catalog['editions']) == 1
-rev = catalog['contentRevision']
+assert catalog['apiVersion'] == 1 and catalog['editions'][0]['code'] == 'kn'
+assert re.fullmatch(r'[a-f0-9]{64}', catalog['contentRevision'])
+rev = get(catalog['editions'][0]['apiUrl'])['contentRevision']
 assert re.fullmatch(r'[a-f0-9]{64}', rev)
 edition = get(catalog['editions'][0]['apiUrl'])
 assert edition['languages'] == {'sanskrit': ['sa-Knda'], 'translations': ['kn']}
@@ -25,8 +26,8 @@ assert [k['chapterCount'] for k in edition['khandas']] == [54,74,51,52,45,45,16,
 assert edition['khandaCount'] == 9 and edition['chapterCount'] == 428
 assert hashlib.sha256((out / edition['downloads']['pdf'][1:]).read_bytes()).hexdigest() == 'c6a9807cef0e58ccd3ca49e4fd72cb074980b92963ac290573b43472b804752a'
 assert get(base + '/openapi.json')['openapi'] == '3.1.0'
-assert not (out / 'api/v1/editions/en.json').exists()
-assert len(list((out / 'api/v1').rglob('*.json'))) == 440
+extra = catalog['editions'][1:]
+assert len(list((out / 'api/v1').rglob('*.json'))) == 440 + sum(1+a['khandaCount']+a['chapterCount'] for a in extra)
 locations, seen, statuses, size = [], set(), Counter(), []
 audio_seen = set()
 for k in edition['khandas']:
@@ -70,5 +71,32 @@ for i, entry in enumerate(locations):
     size.append(len(gzip.compress((out / doc['apiUrl'][1:]).read_bytes())))
 assert len(audio_seen) == 58 and len(list((out / 'redesign-assets/audio').glob('*.mp3'))) == 58
 assert dict(statuses) == edition['verseCountsByStatus'] == {'text':23143,'sourceGap':1}
-print(f'PASS: 440 public API files, {len(locations)} matching web chapters, {len(seen)} stable references; '
+print(f'PASS: 440 Kannada API and shared files, {len(locations)} matching web chapters, {len(seen)} stable references; '
       f'chapter payload {min(size):,}–{max(size):,} bytes gzipped')
+
+import translated_editions as translated
+original='ಧ್ಯಾಯೇ ಸ್ಥಿರೇಣ ಚಿತ್ತೇನ ಗಣೇಶಂ ಸರ್ವಸಿದ್ಧಿದಮ್ । ಬುದ್ಧಿಪ್ರಕಾಶಕಂ ಪೂರ್ಣಂ ಯೋಗಿನಾಂ ಹೃದಿ ಸಂಸ್ಥಿತಮ್ ॥೧॥'
+assert translated.roman(translated.deva(original)) == 'Dhyāye sthireṇa cittena Gaṇeśaṁ sarvasiddhidam | Buddhiprakāśakaṁ pūrṇaṁ yogināṁ hṛdi saṁsthitam ||1||'
+assert translated.deva('ಶ್ರೀಗಣೇಶಃ ೤ ಶ್ಲೋಕಃ ೥೧೥') == 'श्रीगणेशः । श्लोकः ॥१॥'
+for ed in extra:
+    code=ed['code']
+    script='sa-Latn' if code=='en' else 'sa-Deva'
+    detail=get(ed['apiUrl'])
+    chapters=0
+    for v in detail['khandas']:
+        for ix in get(v['apiUrl'])['chapters']:
+            chapters+=1
+            doc=get(ix['apiUrl'])
+            src=translated.api.load(out,v['number'],doc['number'])
+            assert doc['languages']=={'sanskrit':[script],'translations':[code]}
+            assert [x['id'] for x in doc['verses']]==[x['id'] for x in src['verses']]
+            page=(out / doc['webUrl'].strip('/') / 'index.html').read_text(encoding='utf-8')
+            assert f'<html lang="{code}">' in page
+            for pair in doc['verses']:
+                assert f'id="{pair["anchor"]}"' in page
+                if pair['status']=='text':
+                    assert pair['sanskrit'][script] in unescape(page)
+                    assert pair['translations'][code] in unescape(page)
+    assert ed['chapterCount']==chapters
+    assert not detail['downloads']
+    print(f'PASS: {code} has {chapters} matching, linkable translated chapters.')
