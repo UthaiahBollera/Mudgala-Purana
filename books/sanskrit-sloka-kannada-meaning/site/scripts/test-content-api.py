@@ -24,7 +24,20 @@ assert edition['languages'] == {'sanskrit': ['sa-Knda'], 'translations': ['kn']}
 assert edition['contentRevision'] == rev
 assert [k['chapterCount'] for k in edition['khandas']] == [54,74,51,52,45,45,16,50,41]
 assert edition['khandaCount'] == 9 and edition['chapterCount'] == 428
-assert hashlib.sha256((out / edition['downloads']['pdf'][1:]).read_bytes()).hexdigest() == 'c6a9807cef0e58ccd3ca49e4fd72cb074980b92963ac290573b43472b804752a'
+illustrated = json.loads((site / 'downloads/illustrated-edition.json').read_text())
+assert hashlib.sha256((out / edition['downloads']['pdf'][1:]).read_bytes()).hexdigest() == illustrated['sha256']
+for n in range(1,10):
+    name=f'khanda-{n}.jpg'
+    artfile=out / 'redesign-assets/khanda-art' / name
+    assert hashlib.sha256(artfile.read_bytes()).hexdigest()==illustrated['illustrations'][name]
+    page=(out / f'kn/mudgala-purana/khanda-{n}/index.html').read_text()
+    assert f'khanda-art/{name}' in page and 'class="khanda-art"' in page
+    for kind in ('pdf','epub'):
+        ref=illustrated['khandaDownloads'][str(n)][kind]
+        assert hashlib.sha256((out/'book'/ref['filename']).read_bytes()).hexdigest()==ref['sha256']
+        assert '/book/'+ref['filename'] in page
+        assert '/book/'+ref['filename'] in (out/'downloads/index.html').read_text()
+assert '#khanda-downloads' in (out/'index.html').read_text()
 assert get(base + '/openapi.json')['openapi'] == '3.1.0'
 extra = catalog['editions'][1:]
 assert len(list((out / 'api/v1').rglob('*.json'))) == 440 + sum(1+a['khandaCount']+a['chapterCount'] for a in extra)

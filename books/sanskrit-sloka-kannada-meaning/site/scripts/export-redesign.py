@@ -7,6 +7,8 @@ import hashlib, json, os, re, shutil, runpy
 import content_api
 import translated_editions
 import edition_ui
+import khanda_downloads
+from khanda_art import image as khanda_image
 
 site = Path(__file__).resolve().parents[1]
 out = site / 'out'
@@ -93,11 +95,14 @@ def editorial(template, route, counterpart=None):
         s=s.replace('</head>',links+'</head>',1)
     write(route,s)
 
-def section_over(shell, heading, description, main, title=None):
+def section_over(shell, heading, description, main, title=None, *, artwork=''):
     shell=re.sub(r'<title>.*?</title>',f'<title>{escape(title or heading)} | Mudgala Purana</title>',shell,count=1,flags=re.S)
     shell=re.sub(r'<meta name="description"[^>]*>', '', shell)
     shell=shell.replace('</head>',f'<meta name="description" content="{escape(description,quote=True)}"></head>',1)
-    return re.sub(r'<main id="main".*?</main>', lambda _: f'<main id="main" class="wrap editorial-wrap"><article class="editorial-copy"><h1>{heading}</h1>{main}</article></main>',shell,count=1,flags=re.S)
+    headline=f'<h1>{heading}</h1>'
+    if artwork:
+        headline=f'<header class="khanda-heading">{headline}{artwork}</header>'
+    return re.sub(r'<main id="main".*?</main>', lambda _: f'<main id="main" class="wrap editorial-wrap"><article class="editorial-copy">{headline}{main}</article></main>',shell,count=1,flags=re.S)
 
 class Markup(HTMLParser):
     """Disallow executable/unsupported markup and enforce local verse identifiers."""
@@ -201,7 +206,25 @@ assert (out/'_next').is_dir(), 'Run the tested Next export before the redesign.'
 shutil.copytree(site/'redesign/static',out/'redesign-assets',dirs_exist_ok=True)
 source=site/'downloads'/pdf
 assert hashlib.sha256(source.read_bytes()).hexdigest()=='c6a9807cef0e58ccd3ca49e4fd72cb074980b92963ac290573b43472b804752a'
-shutil.copyfile(source,out/'book'/pdf)
+# Preserve the immutable production source; serve the separately pinned illustrated PDF.
+illustrated = json.loads((site/'downloads'/'illustrated-edition.json').read_text())
+assert illustrated['sourceFilename']==pdf and illustrated['sourceSha256']==hashlib.sha256(source.read_bytes()).hexdigest()
+assert illustrated['physicalPages']==2871
+public_pdf = site/'downloads'/illustrated['filename']
+assert hashlib.sha256(public_pdf.read_bytes()).hexdigest()==illustrated['sha256']
+assert set(illustrated['illustrations'])=={f'khanda-{n}.jpg' for n in range(1,10)}
+for name,digest in illustrated['illustrations'].items():
+    assert hashlib.sha256((site/'redesign/static/khanda-art'/name).read_bytes()).hexdigest()==digest
+shutil.copyfile(public_pdf,out/'book'/pdf)
+assert set(illustrated['khandaDownloads'])=={str(n) for n in range(1,10)}
+for k,part in illustrated['khandaDownloads'].items():
+    assert set(part)=={'pdf','epub'}
+    for kind,asset in part.items():
+        filename=f'mudgala-purana-khanda-{k}-illustrated.{kind}'
+        assert asset['filename']==filename
+        file_src=site/'downloads'/filename
+        assert hashlib.sha256(file_src.read_bytes()).hexdigest()==asset['sha256']
+        shutil.copyfile(file_src,out/'book'/filename)
 
 # Private review source and legacy quality gates remain intact; the web export
 # for this branch does not serve review artifacts, nor point visitors at them.
@@ -231,9 +254,13 @@ sections=re.findall(r'<div class="book-panel" id="(buy|downloads)">(.*?)</div>\s
 for name,inner in sections:
     inner=re.sub(r'<h2>.*?</h2>','',inner,count=1,flags=re.S)
     title,desc=('Free Downloads','Read or download all nine khandas of the Kannada edition as a PDF or EPUB.') if name=='downloads' else ('Buy a Printed Copy','Check print availability for the Mudgala Purana or print a copy using the free PDF.')
+    if name=='downloads':
+        desc='Choose a Kannada khanda or download the complete edition.'
+        inner=khanda_downloads.downloads_page(inner)
     if name=='buy':inner=inner.replace('href="#languages"','href="/#languages"')+'<p><a href="/downloads/">Get the free print-ready PDF</a></p>'
     write('/'+name+'/',section_over(en,title,desc,inner))
 assert {n for n,_ in sections}=={'buy','downloads'}
+home=khanda_downloads.home_link(home)
 nav=edition_ui.list_markup((khanda(k),f'ಖಂಡ {kn(k)} · {kn(n)} ಅಧ್ಯಾಯಗಳು') for k,n in enumerate(counts,1))
 write(book+'chapters/',section_over(kn_shell,'ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು','ಮುದ್ಗಲ ಪುರಾಣದ ಒಂಬತ್ತು ಖಂಡಗಳು ಮತ್ತು ೪೨೮ ಅಧ್ಯಾಯಗಳ ಪರಿವಿಡಿ.',nav))
 # The Next.js postbuild publishes the JSON contract first, then renders the
@@ -248,7 +275,8 @@ epub_chapters=[]
 routes=['/','/about-the-purana/','/our-mission/','/kn/about-the-purana/','/kn/our-mission/','/downloads/','/buy/',book,book+'chapters/',book+'prarambha/']
 for k,n in enumerate(counts,1):
     entries=edition_ui.list_markup((chapter(k,c),f'ಅಧ್ಯಾಯ {kn(c)}') for c in range(1,n+1))
-    write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',entries))
+    entries=khanda_downloads.links(k, kannada=True)+entries
+    write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',entries,artwork=khanda_image(site,assets,k)))
     routes.append(khanda(k))
     for c in range(1,n+1):
         chapter_data = content_api.load(out,k,c)
