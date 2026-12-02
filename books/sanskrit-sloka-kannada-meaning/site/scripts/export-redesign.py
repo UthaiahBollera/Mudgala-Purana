@@ -37,11 +37,11 @@ def write(route, s):
         if kannada:
             title, settings, accept, reject, more = 'ಕುಕೀಗಳು', 'ಕುಕೀ ಸೆಟ್ಟಿಂಗ್‌ಗಳು', 'ಸ್ವೀಕರಿಸಿ', 'ತಿರಸ್ಕರಿಸಿ', 'ಹೆಚ್ಚಿನ ಮಾಹಿತಿ'
             intro = 'ಜಾಲತಾಣದ ಬಳಕೆಯನ್ನು ತಿಳಿಯಲು ಐಚ್ಛಿಕ ವಿಶ್ಲೇಷಣಾ ಕುಕೀಗಳನ್ನು ಬಳಸುತ್ತೇವೆ.'
-            info = 'ನೀವು ಸ್ವೀಕರಿಸಿದರೆ, Google Analytics ಮೂಲಕ ಪುಟ ವೀಕ್ಷಣೆಗಳು ಮತ್ತು PDF ಅಥವಾ EPUB ಕೊಂಡಿಗಳ ಕ್ಲಿಕ್‌ಗಳನ್ನು ಎಣಿಸುತ್ತೇವೆ. ಅಂದಾಜು ದೇಶ ಮತ್ತು ಜಾಲತಾಣಕ್ಕೆ ಬಂದ ಮೂಲದ ವರ್ಗವನ್ನು ಮಾತ್ರ ಹಂಚಿಕೊಳ್ಳುತ್ತೇವೆ; ನಿಮ್ಮ IP ವಿಳಾಸ, ನಗರ, ಹುಡುಕಾಟದ ಪದಗಳು ಅಥವಾ ಹಿಂದಿನ ಪುಟದ ಪೂರ್ಣ ವಿಳಾಸವನ್ನು ಕಳುಹಿಸುವುದಿಲ್ಲ. ಇದನ್ನು ಜಾಹೀರಾತಿಗಾಗಿ ಬಳಸುವುದಿಲ್ಲ. ಕುಕೀ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ನಿಮ್ಮ ಆಯ್ಕೆಯನ್ನು ಬದಲಾಯಿಸಬಹುದು.'
+            info = 'ನೀವು ಒಪ್ಪಿದರೆ, Google Analytics ಪುಟ ವೀಕ್ಷಣೆ, ಓದುವಿಕೆ, ಧ್ವನಿ ಬಳಕೆ, ಭಾಷೆಯ ಆಯ್ಕೆ ಮತ್ತು ಡೌನ್‌ಲೋಡ್ ಕೊಂಡಿಗಳ ಬಳಕೆಯನ್ನು ಅಳೆಯುತ್ತದೆ. ಮತ್ತೆ ಬರುವ ಬ್ರೌಸರ್‌ಗಳನ್ನು ಎಣಿಸಲು ಯಾದೃಚ್ಛಿಕ ಗುರುತನ್ನು ಬಳಸುತ್ತೇವೆ. ಅಂದಾಜು ದೇಶ ಮತ್ತು ಭೇಟಿಯ ಮೂಲದ ವರ್ಗವನ್ನು ಮಾತ್ರ ಕಳುಹಿಸುತ್ತೇವೆ. ಹೆಸರು, IP ವಿಳಾಸ, ಹುಡುಕಾಟದ ಪದ ಅಥವಾ ಸಾಧನದ ಬೆರಳಚ್ಚನ್ನು ಕಳುಹಿಸುವುದಿಲ್ಲ. ಜಾಹೀರಾತಿಗಾಗಿ ಬಳಸುವುದಿಲ್ಲ. ಕುಕೀ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಆಯ್ಕೆಯನ್ನು ಬದಲಾಯಿಸಬಹುದು.'
         else:
             title, settings, accept, reject, more = 'Cookies', 'Cookie settings', 'Accept', 'Reject', 'Cookie details'
             intro = 'We use optional analytics cookies to understand how the site is used.'
-            info = 'If you accept, Google Analytics counts page views and PDF or EPUB link clicks. We share only an approximate country and a broad traffic category, not your IP address, city, search terms, or full referring URL. No advertising. You can change your choice in Cookie settings.'
+            info = 'If you accept, a random browser ID helps Google Analytics count returning browsers and measure reading, audio, language choices and file-link clicks. Reports use approximate country and broad arrival source. No names, raw IP addresses, search terms, fingerprints or advertising. You can change your choice in Cookie settings.'
         s = s.replace('</head>', f'<link rel="stylesheet" href="{assets}reader-analytics.css"><script defer src="{assets}reader-analytics.js"></script></head>', 1)
         panel = (f'<aside class="analytics-preference" data-analytics-preference="{route}" hidden>'
                  f'<section id="cookie-banner" role="region" aria-labelledby="cookie-heading" class="cookie-banner" hidden>'

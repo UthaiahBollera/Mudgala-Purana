@@ -17,18 +17,52 @@ export function isPublicPage(path) {
 
 const sources = new Set(['search','social','referral','internal','no_referrer']);
 
+const actions = {
+  chapter_open: new Set(['open']),
+  chapter_progress: new Set(['p25','p50','p75','end']),
+  reader_navigation: new Set(['next','previous','khanda_picker','chapter_picker','chapter_list','read_online','verse_jump','continue_reading']),
+  reader_control: new Set(['grouped','individual','font_smaller','font_larger','focus_mode','meaning_toggle']),
+  audio_playback: new Set(['requested','started','paused','finished','error']),
+  language_use: new Set(['list_open','edition_open','list_matches','list_empty']),
+  search_use: new Set(['submit','results','empty','result_open']),
+};
+const chapterOnly = new Set(['chapter_open','chapter_progress','reader_control','audio_playback']);
+const choices = new Set(['new','returning']);
+const deviceTypes = new Set(['touch','pointer']);
+const permittedKeys = new Set(['event','path','source','client','session','device','browser','action','format','scope','duration','language']);
+const languageCodes = new Set(['kn','sa','hi','en']);
 export function buildPayload(data, country) {
   if (!data || Array.isArray(data) || typeof data !== 'object' ||
       !isPublicPage(data.path) || !sources.has(data.source) || typeof data.client !== 'string' ||
-      !/^[1-9]\d{8,9}\.[1-9]\d{8,9}$/.test(data.client)) return null;
-  const keys = Object.keys(data).sort().join(',');
-  let params = {page_location: origin + data.path, mp_arrival_source: data.source};
-  if (data.event === 'file_download') {
-    if (keys !== 'client,event,format,path,source' || !publicFiles.has(data.format)) return null;
-    const path = publicFiles.get(data.format);
-    params = {...params, file_name: path.split('/').at(-1), file_extension: data.format, link_url: origin + path};
-  } else if (data.event !== 'page_view' || keys !== 'client,event,path,source') return null;
-  return {client_id:data.client, consent:{ad_user_data:'DENIED',ad_personalization:'DENIED'},
+      !/^[1-9]\d{8,9}\.[1-9]\d{8,9}$/.test(data.client) || Object.keys(data).some(k=>!permittedKeys.has(k))) return null;
+  if (!Number.isInteger(data.session) || data.session < 1000000000 || data.session > 9999999999 || !deviceTypes.has(data.device)) return null;
+  const k = /^\/kn\/mudgala-purana\/khanda-([1-9])\/(?:(\d{1,2})\/)?$/.exec(data.path);
+  let params = {page_location:origin+data.path,mp_arrival_source:data.source,session_id:data.session,mp_device:data.device};
+  if (data.path.startsWith(book)) params.mp_edition='kn';
+  if (k) params.mp_khanda=Number(k[1]);
+  const extras = Object.keys(data).filter(key=>!['client','event','path','source','session','device'].includes(key)).sort().join(',');
+  if (data.event === 'page_view') {
+    if (extras!=='browser' || !choices.has(data.browser)) return null;
+    params.mp_browser_type=data.browser;
+  } else if (data.event === 'file_download') {
+    if (extras!=='action,format,scope' || !publicFiles.has(data.format) ||
+        !['view','download'].includes(data.action) || (data.format==='epub' && data.action!=='download') ||
+        (data.scope!=='full' && (typeof data.scope!=='string'||!/^[1-9]$/.test(data.scope)))) return null;
+    const path=data.scope==='full'?publicFiles.get(data.format):`/book/mudgala-purana-khanda-${data.scope}-kannada.${data.format}`;
+    params={...params,mp_action:data.action,mp_file_scope:data.scope,mp_edition:'kn',file_name:path.split('/').at(-1),file_extension:data.format,link_url:origin+path};
+  } else if (data.event==='reading_active') {
+    if (extras!=='duration' || !k?.[2] || !Number.isInteger(data.duration) || data.duration<1000 || data.duration>15000) return null;
+    params.engagement_time_msec=data.duration;
+  } else {
+    if (!Object.hasOwn(actions,data.event) || !actions[data.event].has(data.action) || (chapterOnly.has(data.event) && !k?.[2])) return null;
+    const hasLanguage=data.event==='language_use' && data.action==='edition_open';
+    if (extras!==(hasLanguage?'action,language':'action') || (hasLanguage&&!languageCodes.has(data.language))) return null;
+    params.mp_action=data.action;
+    if (hasLanguage) params.mp_edition=data.language;
+  }
+  // Page views without elapsed reading time are still valid session events.
+  if (data.event!=='reading_active') params.engagement_time_msec=1;
+  return {client_id:data.client,consent:{ad_user_data:'DENIED',ad_personalization:'DENIED'},
     events:[{name:data.event,params}],
     ...(typeof country === 'string' && /^[A-Z]{2}$/.test(country) && !['XX','ZZ','EU','AP'].includes(country)
       ? {user_location:{country_id:country}} : {})};
@@ -57,7 +91,7 @@ export async function collect(request,env=process.env,post=fetch) {
   if (request.method !== 'POST') return respond(405);
   const headers=request.headers;
   if (headers.get('origin')!==origin || headers.get('sec-fetch-site')!=='same-origin' ||
-      !/(^|;\s*)__Host-mp-analytics-v2=1(;|$)/.test(headers.get('cookie')||'') ||
+      !/(^|;\s*)__Host-mp-analytics-v3=1(;|$)/.test(headers.get('cookie')||'') ||
       headers.get('content-type')?.split(';')[0] !== 'application/json') return respond(403);
   const secret=env.MUDGALA_GA4_API_SECRET;
   if (typeof secret!=='string' || !/^[A-Za-z0-9_-]{10,128}$/.test(secret)) return respond(503);

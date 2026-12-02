@@ -10,6 +10,7 @@ import {collect,origin} from '../lib/analytics-collection.mjs';
 const code=await readFile(new URL('../redesign/static/reader-analytics.js',import.meta.url),'utf8');
 const seen=[],network=[];
 const path='/downloads/';
+const chapterPath='/kn/mudgala-purana/khanda-1/1/';
 const css=await readFile(new URL('../redesign/static/reader-analytics.css',import.meta.url),'utf8');
 const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style>
   <main id="main"><h1>Downloads</h1></main><footer></footer><aside data-analytics-preference="${path}" hidden>
@@ -40,7 +41,11 @@ const server=createServer({key:await readFile(key),cert:await readFile(cert)},as
   }
   if (url.pathname==='/favicon.ico') {res.writeHead(204);return res.end();}
   if (url.pathname.startsWith('/book/')) {res.writeHead(200);return res.end('Synthetic file');}
-  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+  if(url.pathname===chapterPath) return res.end(html.replace(path,chapterPath).replace('</main>',
+    '<section id="reader-scroll" style="overflow:auto;height:100px" tabindex="0"><article id="chapter-content" style="height:1200px">Chapter</article></section><button data-mode="individual">Single verse</button><button id="audio-demo">Sample play</button></main>')
+    + '<script>document.querySelector("#audio-demo").onclick=()=>document.dispatchEvent(new CustomEvent("mp-audio-state",{detail:"started"}));</script>');
+  res.end(html);
 });
 await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
 const port=server.address().port;
@@ -53,7 +58,7 @@ try {
     const page=await client.newPage();
   page.setDefaultTimeout(6000);
   await page.evaluateOnNewDocument(()=>{window.replies=[];const fetcher=window.fetch;window.fetch=async(...args)=>{const r=await fetcher(...args);window.replies.push(r.status);return r;};});
-  await page.setCookie({name:'__Host-mp-analytics',value:'1',url:origin+'/',secure:true,sameSite:'Strict'});
+  await page.setCookie({name:'__Host-mp-analytics-v2',value:'1',url:origin+'/',secure:true,sameSite:'Strict'});
   await page.goto(origin+path+'?search=must-not-leave#private-token',{waitUntil:'domcontentloaded',timeout:8000});
   await page.waitForSelector('#cookie-banner',{visible:true});
   assert.equal(network.length,0);
@@ -88,6 +93,15 @@ try {
   assert.deepEqual(await page.evaluate(()=>window.replies),[204,204,204]);
   assert.deepEqual(seen.map(p=>p.events[0].name),['page_view','file_download','file_download']);
   assert.deepEqual(seen.slice(1).map(p=>p.events[0].params.file_extension),['pdf','epub']);
+  assert.deepEqual(seen.slice(1).map(p=>p.events[0].params.mp_action),['view','download']);
+  const firstId=seen[0].client_id;
+  assert.equal(seen[0].events[0].params.mp_browser_type,'new');
+  const firstSession=seen[0].events[0].params.session_id;
+  await page.reload();
+  await page.waitForFunction(()=>window.replies.length===1);
+  assert.equal(seen.at(-1).client_id,firstId);
+  assert.equal(seen.at(-1).events[0].params.session_id,firstSession);
+  assert.equal(seen.at(-1).events[0].params.mp_browser_type,'returning');
   for(const {headers,body} of network) {
     assert.equal(headers.referer,undefined);
     assert.equal(body.path,path);
@@ -100,12 +114,13 @@ try {
   assert.equal(await page.evaluate(()=>localStorage.length),0);
   await page.reload();
   assert.equal(await page.$eval('#cookie-banner',b=>b.hidden),true);
-  assert.equal(network.length,3);
+  assert.equal(network.length,4);
   await page.goto(origin+path, {referer:'https://www.google.co.in/search?q=private-search'});
   await page.click(settings);
   await page.click(accept);
   await page.waitForFunction(()=>window.replies.length===1);
-  assert.equal(network.length,4);
+  assert.equal(network.length,5);
+  assert.notEqual(seen.at(-1).client_id,firstId);
   assert.equal(network.at(-1).headers.referer,undefined);
   assert.equal(network.at(-1).body.source,'search');
   assert.equal(seen.at(-1).events[0].params.mp_arrival_source,'search');
@@ -113,6 +128,19 @@ try {
   for(const value of ['private-search','google.co.in','hidden']) assert.ok(!JSON.stringify(seen).includes(value));
   await page.goto('https://preview.vercel.app'+path);
   assert.equal(await page.$eval('aside',a=>a.hidden),true);
-  assert.equal(network.length,4);
-  console.log('PASS: mobile banner, remembered rejection, settings focus, acceptance, both file formats, revocation, and no preview events.');
+  assert.equal(network.length,5);
+  await page.goto(origin+chapterPath);
+  await page.waitForFunction(()=>window.replies.length===2);
+  assert.deepEqual(seen.slice(-2).map(x=>x.events[0].name).sort(),['chapter_open','page_view']);
+  await page.click('[data-mode="individual"]');
+  await page.click('#audio-demo');
+  await page.waitForFunction(()=>window.replies.length===4);
+  assert.ok(seen.some(x=>x.events[0].name==='reader_control'&&x.events[0].params.mp_action==='individual'));
+  assert.ok(seen.some(x=>x.events[0].name==='audio_playback'&&x.events[0].params.mp_action==='started'));
+  await page.focus('#reader-scroll');
+  await page.keyboard.press('End');
+  await page.waitForFunction(()=>window.replies.length>=8);
+  assert.deepEqual(seen.filter(x=>x.events[0].name==='chapter_progress').map(x=>x.events[0].params.mp_action).sort(),['end','p25','p50','p75']);
+  assert.ok(seen.every(x=>x.events.every(e=>!('verseId' in e.params))));
+  console.log('PASS: prior rejection, fresh consent, stable returning ID, reset on reject, two file actions, chapter depth, reader control, audio event and no preview events.');
 } finally {await client?.close();server.closeAllConnections();server.close();await rm(dir,{recursive:true,force:true});}

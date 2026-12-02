@@ -2,26 +2,44 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildPayload,collect,origin,isPublicPage} from '../lib/analytics-collection.mjs';
 
-const record={event:'page_view',path:'/kn/mudgala-purana/khanda-9/41/',client:'415530017.288042997',source:'search'};
+const record={event:'page_view',path:'/kn/mudgala-purana/khanda-9/41/',client:'415530017.288042997',source:'search',session:1796233500,device:'pointer',browser:'new'};
 const stubSecret='synthetic-not-a-google-secret';
 const env={VERCEL_ENV:'production',MUDGALA_GA4_API_SECRET:stubSecret};
-const headers={Origin:origin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/json',Cookie:'__Host-mp-analytics-v2=1'};
+const headers={Origin:origin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/json',Cookie:'__Host-mp-analytics-v3=1'};
 const url=origin+'/api/reader-analytics/';
 const req=(body=record,overrides={})=>new Request(url,{method:'POST',headers,body:JSON.stringify(body),...overrides});
 
-test('send exactly two allowlisted event shapes with advertising denied',()=>{
+test('only coarse, allowlisted website usage and session fields reach GA4',()=>{
+  const {browser,...base}=record;
   assert.deepEqual(buildPayload(record),{client_id:record.client,consent:{ad_user_data:'DENIED',ad_personalization:'DENIED'},
-    events:[{name:'page_view',params:{page_location:origin+record.path,mp_arrival_source:'search'}}]});
+    events:[{name:'page_view',params:{page_location:origin+record.path,mp_arrival_source:'search',
+      session_id:record.session,engagement_time_msec:1,mp_device:'pointer',mp_browser_type:'new',
+      mp_edition:'kn',mp_khanda:9}}]});
   for(const format of ['pdf','epub']) {
-    const [{name,params}]=buildPayload({...record,event:'file_download',format}).events;
+    const [{name,params}]=buildPayload({...base,event:'file_download',format,scope:'9',action:'download'}).events;
     assert.equal(name,'file_download');
     assert.equal(params.file_extension,format);
-    assert.match(params.link_url,new RegExp('^https://mudgalapurana\\.com/book/[a-z0-9.-]+\\.'+format+'$'));
+    assert.equal(params.mp_file_scope,'9');
+    assert.equal(params.link_url,origin+'/book/mudgala-purana-khanda-9-kannada.'+format);
   }
+  assert.equal(buildPayload({...base,event:'file_download',format:'pdf',scope:'full',action:'view'}).events[0].params.mp_action,'view');
+  for(const [event,actions] of Object.entries({chapter_open:['open'],chapter_progress:['p25','p50','p75','end'],
+     audio_playback:['requested','started','paused','finished','error'],reader_control:['font_larger','individual'],
+     reader_navigation:['next','verse_jump'],language_use:['list_matches','list_empty']}))
+     for(const action of actions) assert.equal(buildPayload({...base,event,action}).events[0].params.mp_action,action);
+  assert.equal(buildPayload({...base,event:'reading_active',duration:12000}).events[0].params.engagement_time_msec,12000);
+  assert.equal(buildPayload({...base,event:'language_use',action:'edition_open',language:'kn'}).events[0].params.mp_edition,'kn');
   for(const path of [record.path+'?search=private',record.path+'#private','/api/v1/catalog.json','/kn/mudgala-purana/review/',
     '/kn/mudgala-purana/khanda-9/42/','/kn/mudgala-purana/khanda-8/01/','//other.example/',origin+'/']) assert.equal(isPublicPage(path),false,path);
-  for(const more of [{page_referrer:'https://private.invalid/'},{search_term:'private'},{source:'https://private.invalid/'},{country:'IN'},{ip_override:'1.2.3.4'},
-    {client:'email@example.com'},{event:'session_start'},{event:'file_download',format:'docx'}]) assert.equal(buildPayload({...record,...more}),null);
+  for(const extra of [{page_referrer:'https://private.invalid/'},{search_term:'private'},{source:'https://private.invalid/'},
+     {country:'IN'},{ip_override:'1.2.3.4'},{name:'visitor'}, {fingerprint:'hardware'}, {client:'email@example.com'},
+     {session:'1796233500'}, {session:1234}, {device:'raw browser string'},{browser:'unknown'}])
+     assert.equal(buildPayload({...record,...extra}),null);
+  for(const data of [{event:'audio_playback',action:'started',verse:'1.1.1'}, {event:'audio_playback',action:'started',path:'/'},
+    {event:'reading_active',duration:60000},{event:'language_use',action:'edition_open',language:'unknown'},
+    {event:'file_download',format:'pdf',scope:['9'],action:'view'},
+    {event:'file_download',format:'epub',scope:'full',action:'view'},
+    {event:'__proto__',action:'open'}]) assert.equal(buildPayload({...base,...data}),null);
 });
 
 test('collect refuses missing consent, wrong host, preview, cross-origin and oversized bodies',async()=>{
@@ -29,7 +47,8 @@ test('collect refuses missing consent, wrong host, preview, cross-origin and ove
   const attempts=[
     [req(record,{headers:{...headers,Cookie:''}}),env,403],
     [req(record,{headers:{...headers,Cookie:'__Host-mp-analytics=1'}}),env,403],
-    [req(record,{headers:{...headers,Cookie:'__Host-mp-analytics-v2=0'}}),env,403],
+    [req(record,{headers:{...headers,Cookie:'__Host-mp-analytics-v3=0'}}),env,403],
+    [req(record,{headers:{...headers,Cookie:'__Host-mp-analytics-v2=1'}}),env,403],
     [req(record,{headers:{...headers,Origin:'https://elsewhere.invalid','Sec-Fetch-Site':'cross-site'}}),env,403],
     [new Request('https://preview.vercel.app/api/reader-analytics/',{method:'POST',headers,body:JSON.stringify(record)}),env,404],
     [req(),{...env,VERCEL_ENV:'preview'},404],

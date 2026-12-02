@@ -5,6 +5,7 @@
   const player = new Audio();
   player.preload = 'none';
   let active = null;
+  const metric = detail => document.dispatchEvent(new CustomEvent('mp-audio-state',{detail}));
   const announce = document.createElement('div');
   announce.className = 'verse-audio-message';
   announce.setAttribute('role', 'status');
@@ -16,7 +17,7 @@
     announce.textContent = message;
   };
   player.addEventListener('pause', () => reset());
-  player.addEventListener('ended', () => reset());
+  player.addEventListener('ended', () => { metric('finished'); reset(); });
   player.addEventListener('error', () => reset('ಧ್ವನಿಯನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'));
   window.addEventListener('pagehide', () => player.pause());
   function mount(verses) {
@@ -37,7 +38,8 @@
       button.textContent = '▶';
       button.dataset.verseAudio = verse.id;
       button.addEventListener('click', async () => {
-        if (active === button && !player.paused) { player.pause(); return; }
+        if (active === button && !player.paused) { metric('paused'); player.pause(); return; }
+        metric('requested');
         if (active !== button || player.error) {
           player.pause();
           reset();
@@ -47,11 +49,12 @@
         try {
           await player.play();
           if (active === button && !player.paused) {
+            metric('started');
             button.setAttribute('aria-pressed', 'true');
             button.textContent = '⏸';
           }
         } catch (error) {
-          if (active === button && error.name !== 'AbortError') reset('ಧ್ವನಿಯನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.');
+          if (active === button && error.name !== 'AbortError') { metric('error'); reset('ಧ್ವನಿಯನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'); }
         }
       });
       target.prepend(button);

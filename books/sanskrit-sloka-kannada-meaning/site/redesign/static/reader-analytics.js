@@ -12,13 +12,15 @@
   if (!banner || !settings || !heading) return;
   const footer = document.querySelector('body > footer, footer.bottom');
   if (footer) footer.append(settings);
-  const cookie = '__Host-mp-analytics-v2';
-  const key = 'mp.analytics.client.v1';
+  const cookie = '__Host-mp-analytics-v3';
+  const key = 'mp.analytics.client.v2';
+  const sessionKey = 'mp.analytics.session.v1';
+  const chapter = /^\/kn\/mudgala-purana\/khanda-[1-9]\/\d{1,2}\/$/.test(path);
   const choice = () => {
     const cookies = document.cookie.split(/;\s*/);
     const current = cookies.find(s=>s===cookie+'=1'||s===cookie+'=0')?.at(-1);
     // Keep existing rejections; older acceptance did not cover attribution.
-    return current ?? (cookies.includes('__Host-mp-analytics=0') ? '0' : undefined);
+    return current ?? (cookies.some(c=>['__Host-mp-analytics=0','__Host-mp-analytics-v2=0'].includes(c)) ? '0' : undefined);
   };
   const source = () => {
     if (!document.referrer) return 'no_referrer';
@@ -36,27 +38,53 @@
     } catch { return 'no_referrer'; }
   };
   const optedIn = () => choice()==='1';
-  const loadId = () => {
-    let id = localStorage.getItem(key);
-    if (!id || !/^[1-9]\d{8,9}\.[1-9]\d{8,9}$/.test(id)) {
-      const numbers = crypto.getRandomValues(new Uint32Array(2));
-      id = Array.from(numbers,n => 100000000+n).join('.');
-      localStorage.setItem(key,id);
+  const lifetime=15552000000; // Same 180-day cap as the consent cookie.
+  const idPattern=/^[1-9]\d{8,9}\.[1-9]\d{8,9}$/;
+  function clearAnalytics() {
+    try {for(const item of [key,sessionKey,'mp.analytics.client.v1']) localStorage.removeItem(item);} catch {}
+  }
+  function identity() {
+    const now=Date.now();
+    let row=JSON.parse(localStorage.getItem(key)||'null');
+    const isNew=!row || !idPattern.test(row.id) || !Number.isFinite(row.expires) || row.expires<=now;
+    if (isNew) {
+      const id=Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>100000000+n).join('.');
+      row={id,expires:now+lifetime};
+      localStorage.setItem(key,JSON.stringify(row));
     }
-    return id;
-  };
-  let counted = false;
-  function send(event,format) {
+    let session=JSON.parse(localStorage.getItem(sessionKey)||'null');
+    if (!session||session.client!==row.id||!Number.isFinite(session.last)||now-session.last>=1800000
+        ||now<session.last||!Number.isInteger(session.id))
+      session={client:row.id,id:Math.floor(now/1000),last:now};
+    session.last=now;
+    localStorage.setItem(sessionKey,JSON.stringify(session));
+    return {client:row.id,session:session.id,browser:isNew?'new':'returning'};
+  }
+  let counted = false, lastActivity=0;
+  let lastSample=0;
+  const reached=new Set();
+  const once=new Set();
+  let lastScrollInput=0;
+  function send(event,details={}) {
     if (!optedIn() || location.origin !== origin || location.pathname !== path) return;
     try {
+      const {client,session,browser}=identity();
+      const device=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
       void fetch('/api/reader-analytics/',{method:'POST',credentials:'same-origin',
         referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',keepalive:true,
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({event,path,client:loadId(),source:source(),...(format?{format}:{})})}).catch(()=>{});
+        body:JSON.stringify({event,path,client,session,device,source:source(),...(event==='page_view'?{browser}:details)})}).catch(()=>{});
     } catch {}
   }
   function view() {
-    if (!counted && optedIn()) {counted=true;send('page_view');}
+    if (!counted && optedIn()) {
+      counted=true;
+      const now=Date.now();
+      lastActivity=now;
+      lastSample=now;
+      send('page_view');
+      if(chapter) send('chapter_open',{action:'open'});
+    }
   }
   function show(open) {
     banner.hidden = !open;
@@ -74,7 +102,7 @@
     if (value !== '1' && value !== '0') return;
     const wasSettled = Boolean(choice());
     document.cookie=cookie+'='+value+'; Path=/; Secure; SameSite=Strict; Max-Age=15552000';
-    if (value==='0' || !optedIn()) {try {localStorage.removeItem(key);} catch {}}
+    if (value==='0' || !optedIn()) {clearAnalytics();counted=false;reached.clear();once.clear();lastActivity=lastSample=0;}
     if (value==='1') view();
     show(false);
     if (wasSettled) settings.focus({preventScroll:true});
@@ -84,20 +112,86 @@
       main?.focus({preventScroll:true});
     }
   }));
-  const formats = new Map([
-    ['/book/mudgala-purana-nine-khandas-kannada.pdf','pdf'],['/book/mudgala-purana.epub','epub'],
-  ]);
-  const clicked = (event) => {
+  function download(url,a) {
+    if(url.origin!==origin||url.search||url.hash) return null;
+    if(url.pathname==='/book/mudgala-purana-nine-khandas-kannada.pdf')
+      return {format:'pdf',scope:'full',action:a.hasAttribute('download')?'download':'view'};
+    if(url.pathname==='/book/mudgala-purana.epub') return {format:'epub',scope:'full',action:'download'};
+    const volume=/^\/book\/mudgala-purana-khanda-([1-9])-kannada\.(pdf|epub)$/.exec(url.pathname);
+    return volume?{format:volume[2],scope:volume[1],action:volume[2]==='epub'||a.hasAttribute('download')?'download':'view'}:null;
+  }
+  const action=(event,a)=>send(event,{action:a});
+  function sample(){
+    const now=Date.now();
+    if(chapter&&optedIn()&&document.visibilityState==='visible'&&lastSample&&now-lastActivity<30000) {
+      const duration=Math.min(15000,now-lastSample);
+      if(duration>=1000) send('reading_active',{duration});
+    }
+    lastSample=now;
+  }
+  const touch=()=>{if(optedIn()) lastActivity=Date.now();};
+  document.addEventListener('pointerdown',touch,{passive:true});
+  document.addEventListener('keydown',event=>{
+    touch();
+    if(['ArrowDown','ArrowUp','PageDown','PageUp','End','Home',' '].includes(event.key)) lastScrollInput=Date.now();
+  },{passive:true});
+  for(const type of ['wheel','touchmove','pointerdown'])
+    document.querySelector('#reader-scroll')?.addEventListener(type,e=>{if(e.isTrusted) lastScrollInput=Date.now();},{passive:true});
+  document.addEventListener('visibilitychange',()=>{lastSample=Date.now();});
+  if(chapter) setInterval(sample,15000);
+  document.querySelector('#reader-scroll')?.addEventListener('scroll',event=>{
+    if(!optedIn() || !event.isTrusted || !event.currentTarget || Date.now()-lastScrollInput>2000) return;
+    touch();
+    const el=event.currentTarget, extent=el.scrollHeight-el.clientHeight;
+    if(extent<80) return;
+    const ratio=Math.max(0,el.scrollTop)/extent;
+    for(const [point,limit] of [['p25',.25],['p50',.5],['p75',.75],['end',.98]]) {
+      if(ratio>=limit && !reached.has(point)) {reached.add(point);action('chapter_progress',point);}
+    }
+  },{passive:true});
+  const clicked = event => {
     if (!event.isTrusted || !optedIn()) return;
     if (event.type==='auxclick' && event.button!==1) return;
-    const a = event.target.closest?.('a[href]');
-    if (!a) return;
-    const url = new URL(a.href,origin);
-    const format = formats.get(url.pathname);
-    if (url.origin===origin && !url.search && format) send('file_download',format);
+    const el=event.target.closest?.('a[href],button');
+    if (!el) return;
+    const audio=el.closest('.verse-audio-play');
+    if(audio) return;
+    if(el.matches('[data-mode="grouped"],[data-mode="individual"]')) return action('reader_control',el.dataset.mode);
+    if(el.id==='smaller'||el.id==='larger') return action('reader_control',el.id==='smaller'?'font_smaller':'font_larger');
+    if(!el.matches('a[href]')) return;
+    const url = new URL(el.href,origin);
+    const file=download(url,el);
+    if(file) return send('file_download',file);
+    if(url.origin!==origin) return;
+    const lang=el.dataset.edition;
+    if (['kn','sa','en','hi'].includes(lang)) return send('language_use',{action:'edition_open',language:lang});
+    if(el.id==='reader-languages'||url.hash==='#languages') return action('language_use','list_open');
+    if(el.closest('.chapter-end')||el.matches('.reader-pagination a:last-child')) return action('reader_navigation','next');
+    if(el.matches('.reader-pagination a:first-child:not(.chapter-index)')) return action('reader_navigation','previous');
+    if(el.matches('.chapter-index')||url.pathname.endsWith('/chapters/')) return action('reader_navigation','chapter_list');
+    if(el.closest('#chapter-content')&&url.hash.startsWith('#kh')) return action('reader_navigation','verse_jump');
+    if(el.matches('.download-primary,.mast-read,[data-hero-read]')) return action('reader_navigation','read_online');
   };
   document.addEventListener('click',clicked);
   document.addEventListener('auxclick',clicked);
+  document.addEventListener('change',e=>{
+    if(!e.isTrusted||!optedIn()) return;
+    if(e.target.id==='khanda-select') action('reader_navigation','khanda_picker');
+    if(e.target.id==='chapter-select') action('reader_navigation','chapter_picker');
+    if(e.target.id==='reading-language') action('language_use','list_open');
+  },true);
+  document.addEventListener('mp-audio-state',e=>{
+    if(chapter&&['requested','started','paused','finished','error'].includes(e.detail)) action('audio_playback',e.detail);
+  });
+  let timer;
+  document.querySelector('#find-language')?.addEventListener('input',e=>{
+    if(!e.isTrusted||!optedIn()) return;
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      const a=document.querySelector('#language-list li:not([hidden])')?'list_matches':'list_empty';
+      if(!once.has(a)){once.add(a);action('language_use',a);}
+    },600);
+  });
   window.addEventListener('pageshow',event => {if (event.persisted) show(!choice());});
   show(!choice());
   panel.hidden=false;
