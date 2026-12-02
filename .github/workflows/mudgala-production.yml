@@ -1,5 +1,6 @@
 name: Mudgala Purana CI and release
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
   push:
@@ -40,7 +41,7 @@ jobs:
 
   live:
     name: Verify Mudgala production
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: quality
     runs-on: ubuntu-24.04
     timeout-minutes: 10
