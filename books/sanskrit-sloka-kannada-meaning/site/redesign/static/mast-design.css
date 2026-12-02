@@ -66,8 +66,13 @@
 .book-panel .download-format h3 {margin:0;font-size:1rem;color:var(--ink)}
 .book-panel .download-format p {margin:4px 0 9px;font-size:.9rem}
 .download-actions {display:flex;flex-wrap:wrap;gap:8px}
-.book-panel .download-primary {background:var(--mast-navy);color:white}
-.book-panel .download-primary:hover {background:#26415c}
+.download-link {
+  display:inline-flex;align-items:center;min-height:44px;
+  color:var(--mast-navy);font-weight:600;text-decoration:underline;
+  text-underline-offset:.2em;text-decoration-thickness:.08em;
+}
+.download-link:hover {text-decoration-thickness:.15em}
+.download-link:focus-visible {outline:3px solid var(--focus, currentColor);outline-offset:3px}
 @media(forced-colors:active) {
  .masthead :is(a,summary):focus-visible,.library-hero :is(a,button):focus-visible,.mast-menu :is(a,summary):focus-visible {outline-color:Highlight}
 }
