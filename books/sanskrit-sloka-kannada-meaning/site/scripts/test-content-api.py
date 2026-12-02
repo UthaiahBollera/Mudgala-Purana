@@ -82,6 +82,12 @@ for ed in extra:
     code=ed['code']
     script='sa-Latn' if code=='en' else 'sa-Deva'
     detail=get(ed['apiUrl'])
+    cover=(out / ed['webUrl'].strip('/') / 'index.html').read_text(encoding='utf-8')
+    assert 'class="edition-hero"' in cover and 'class="edition-kicker"' in cover
+    assert f'href="{ed["webUrl"]}chapters/"' in cover and 'class="edition-stats"' in cover
+    assert 'class="download-link"' not in cover and 'Only the chapters available' not in cover
+    assert 'explanations translated from the Kannada edition' not in cover
+    assert 'class="crawlable-list"' in (out / ed['webUrl'].strip('/') / 'chapters/index.html').read_text()
     chapters=0
     for v in detail['khandas']:
         for ix in get(v['apiUrl'])['chapters']:
@@ -91,7 +97,14 @@ for ed in extra:
             assert doc['languages']=={'sanskrit':[script],'translations':[code]}
             assert [x['id'] for x in doc['verses']]==[x['id'] for x in src['verses']]
             page=(out / doc['webUrl'].strip('/') / 'index.html').read_text(encoding='utf-8')
-            assert f'<html lang="{code}">' in page
+            assert f'<html lang="{code}">' in page and 'class="reader-toolbar"' in page
+            assert 'id="chapter-select"' in page and 'id="reader-scroll"' in page
+            assert 'data-mode="grouped"' in page and 'data-mode="individual"' in page
+            assert '/redesign-assets/chapter.js' in page and 'class="reader-pagination"' in page
+            assert '<strong>'+translated.CONFIG[code]['meaning']+':</strong>' in page
+            assert 'हिन्दी अर्थ' not in page
+            assert [x for x in re.findall(r'<option[^>]+data-url="([^"]+)"',page)
+                    if not (out / x.strip('/') / 'index.html').is_file()]==[]
             for pair in doc['verses']:
                 assert f'id="{pair["anchor"]}"' in page
                 if pair['status']=='text':

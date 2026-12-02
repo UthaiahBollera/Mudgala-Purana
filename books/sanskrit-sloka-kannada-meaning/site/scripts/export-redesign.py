@@ -6,6 +6,7 @@ from urllib.parse import urlsplit, urljoin
 import hashlib, json, os, re, shutil, runpy
 import content_api
 import translated_editions
+import edition_ui
 
 site = Path(__file__).resolve().parents[1]
 out = site / 'out'
@@ -121,41 +122,63 @@ def get_chapters(k,n):
         assert paragraph.search(body),(k,j+1)
         yield j+1,body
 
-def label_options(k,total,selected,kind):
-    return ''.join(f'<option value="{i}"{(" selected" if i==selected else "")}>{kind} {kn(i)}</option>' for i in range(1,total+1))
-def make_reader(k,c,text,has_audio=False):
-    route=chapter(k,c)
+def make_reader(k,c,text,has_audio=False,code='kn',cfg=None,available=None,alternate=None):
+    default=code=='kn'
+    base=book if default else translated_editions.paths(code)[0]
+    path=lambda a,b: base+f'khanda-{a}/{b}/'
+    volume=lambda a: base+f'khanda-{a}/'
+    route=path(k,c)
     shell=adapt(read('reader.html'),'reader.html')
     shell=shell.replace('reader-scroll.js','chapter.js')
     shell=re.sub(r'<div class="review">.*?</div>','',shell,count=1,flags=re.S)
-    shell=re.sub(r'<title>.*?</title>',f'<title>ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)} | ಮುದ್ಗಲ ಪುರಾಣ</title>',shell,count=1)
-    desc=f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}, ಅಧ್ಯಾಯ {kn(c)}. ಕನ್ನಡ ಲಿಪಿಯ ಸಂಸ್ಕೃತ ಶ್ಲೋಕಗಳು ಮತ್ತು ಕನ್ನಡ ಅರ್ಥವನ್ನು ಉಚಿತವಾಗಿ ಓದಿ.'
-    data={'@context':'https://schema.org','@type':'Chapter','name':f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}','position':c,'url':origin+route,'inLanguage':['sa-Knda','kn'],'isPartOf':{'@id':origin+book+'#book'}}
-    head=f'<meta name="description" content="{desc}"><script type="application/ld+json">{json.dumps(data,ensure_ascii=False)}</script>'
+    num=kn if default else str
+    heading=f'ಖಂಡ {num(k)} · ಅಧ್ಯಾಯ {num(c)}'
+    chapter_name=heading if default else f'{cfg["khanda"]} {k} · {cfg["chapter"]} {c}'
+    name='ಮುದ್ಗಲ ಪುರಾಣ' if default else cfg['title']
+    shell=re.sub(r'<title>.*?</title>',f'<title>{escape(chapter_name)} | {escape(name)}</title>',shell,count=1)
+    desc=(f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}, ಅಧ್ಯಾಯ {kn(c)}. ಕನ್ನಡ ಲಿಪಿಯ ಸಂಸ್ಕೃತ ಶ್ಲೋಕಗಳು ಮತ್ತು ಕನ್ನಡ ಅರ್ಥವನ್ನು ಉಚಿತವಾಗಿ ಓದಿ.'
+          if default else f'{name} · {chapter_name}')
+    script='sa-Knda' if default else 'sa-Latn' if code=='en' else 'sa-Deva'
+    data={'@context':'https://schema.org','@type':'Chapter','name':chapter_name,'position':c,'url':origin+route,'inLanguage':[script,code],'isPartOf':{'@id':origin+base+'#book'}}
+    head=f'<meta name="description" content="{escape(desc,quote=True)}"><script type="application/ld+json">{json.dumps(data,ensure_ascii=False)}</script>'
     if has_audio:
         head += ('<link rel="stylesheet" href="/redesign-assets/verse-audio.css">'
                  '<script defer src="/redesign-assets/verse-audio-cache.js"></script>'
                  f'<script defer src="/redesign-assets/verse-audio.js" data-api="{content_api.api_path(k,c)}"></script>')
     shell=shell.replace('</head>',head+'</head>',1)
-    shell=shell.replace('class="reader-page"','class="reader-page no-enhancements" data-khanda="'+str(k)+'" data-chapter="'+str(c)+'"')
-    shell=shell.replace('<a class="mast-brand" href="/">','<a class="mast-brand" href="'+book+'">')
-    shell=shell.replace('<a href="#main">ಖಂಡಗಳು</a>',f'<a href="{book}chapters/">ಖಂಡಗಳು</a>')
-    shell=shell.replace('href="https://mudgalapurana.com/sanskrit-kannada/khanda-1/"',f'href="{book}"')
-    for id,n,sel,word in [('khanda-select',9,k,'ಖಂಡ'),('chapter-select',counts[k-1],c,'ಅಧ್ಯಾಯ')]:
-        shell=re.sub(fr'(<select id="{id}"[^>]*>)(</select>)',lambda m:m[1]+label_options(k,n,sel,word)+m[2],shell)
-    title=f'<h1 class="chapter-title">ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}</h1>'
-    # The first existing heading is a redundant generic chapter number. No verse or
-    # meaning node is altered, deleted or rebuilt from PDF extraction.
+    extra='' if default else f' data-edition="{code}" data-verse-label="{edition_ui.label(code,"ಶ್ಲೋಕ")}" data-size-label="{edition_ui.label(code,"ಅಕ್ಷರದ ಗಾತ್ರ")}"'
+    shell=shell.replace('class="reader-page"',f'class="reader-page no-enhancements" data-khanda="{k}" data-chapter="{c}"'+extra)
+    shell=shell.replace('<a class="mast-brand" href="/">','<a class="mast-brand" href="'+base+'">')
+    shell=shell.replace('<a href="#main">ಖಂಡಗಳು</a>',f'<a href="{base}chapters/">ಖಂಡಗಳು</a>')
+    shell=shell.replace('href="https://mudgalapurana.com/sanskrit-kannada/khanda-1/"',f'href="{base}"')
+    if not default:
+        shell=shell.replace('href="/kn/about-the-purana/"','href="/about-the-purana/"').replace('href="/kn/our-mission/"','href="/our-mission/"')
+        choices=[(code,cfg['name'],route),( 'kn','ಕನ್ನಡ',chapter(k,c)),*alternate]
+        options=''.join(f'<option value="{l}" lang="{l}" data-url="{u}"{(" selected" if l==code else "")}>{escape(n)}</option>' for l,n,u in choices)
+        shell=shell.replace('<option value="kn" lang="kn">ಕನ್ನಡ</option>',options,1)
+    vols={i:list(range(1,n+1)) for i,n in enumerate(counts,1)} if default else available
+    for key,values,sel,word in [('khanda-select',vols,k,'ಖಂಡ'),('chapter-select',vols[k],c,'ಅಧ್ಯಾಯ')]:
+        def option(i):
+            url=path(i,vols[i][0]) if key=='khanda-select' else path(k,i)
+            href='' if default else f' data-url="{url}"'
+            return f'<option value="{i}"{(" selected" if i==sel else "")}{href}>{word} {num(i)}</option>'
+        shell=re.sub(fr'(<select id="{key}"[^>]*>)(</select>)',lambda m:m[1]+''.join(map(option,values))+m[2],shell)
+    title=f'<h1 class="chapter-title">{escape(chapter_name)}</h1>'
+    # Keep all original Kannada verse and meaning nodes byte-for-byte.
     text,n=re.subn(r'(<section id="ch\d+">)<h2>[^<]*</h2>',lambda m:m[1]+title,text,count=1)
-    assert n==1,(k,c)
-    shell=re.sub(r'(<article class="reader-content"[^>]*>).*?(</article>)',lambda m:m[1]+text+m[2],shell,count=1,flags=re.S)
-    p=(k,c-1) if c>1 else (k-1,counts[k-2]) if k>1 else None
-    n=(k,c+1) if c<counts[k-1] else (k+1,1) if k<9 else None
-    def neighbor(item,label,cls=''):
-        return f'<a class="chapter-link {cls}" href="{chapter(*item)}">{label}</a>' if item else '<span aria-hidden="true"></span>'
+    assert n==1,(code,k,c)
+    refs=[(a,b) for a,cs in vols.items() for b in cs]
+    pos=refs.index((k,c))
+    p=refs[pos-1] if pos else None
+    n=refs[pos+1] if pos+1<len(refs) else None
+    def neighbor(item,label):
+        return f'<a class="chapter-link " href="{path(*item)}">{label}</a>' if item else '<span aria-hidden="true"></span>'
     shell=re.sub(r'<div class="chapter-end">.*?</div>',f'<div class="chapter-end">{neighbor(n,"ಮುಂದಿನ ಅಧ್ಯಾಯ")}</div>',shell,count=1,flags=re.S)
-    shell=re.sub(r'<nav class="reader-pagination".*?</nav>',f'<nav class="reader-pagination" aria-label="ಅಧ್ಯಾಯದ ಸಂಚರಣೆ">{neighbor(p,"ಹಿಂದಿನ ಅಧ್ಯಾಯ")}<a class="chapter-index" href="{khanda(k)}">{kn(c)} / {kn(counts[k-1])}</a>{neighbor(n,"ಮುಂದಿನ ಅಧ್ಯಾಯ")}</nav>',shell,count=1,flags=re.S)
-    assert paragraph.findall(shell)==paragraph.findall(text),(k,c,'paragraph mismatch')
+    shell=re.sub(r'<nav class="reader-pagination".*?</nav>',f'<nav class="reader-pagination" aria-label="ಅಧ್ಯಾಯದ ಸಂಚರಣೆ">{neighbor(p,"ಹಿಂದಿನ ಅಧ್ಯಾಯ")}<a class="chapter-index" href="{volume(k)}">{num(c)} / {num(len(vols[k]))}</a>{neighbor(n,"ಮುಂದಿನ ಅಧ್ಯಾಯ")}</nav>',shell,count=1,flags=re.S)
+    shell=edition_ui.localize(shell,code,name)
+    shell=re.sub(r'(<article class="reader-content"[^>]*>).*?(</article>)',lambda m:m[1]+text+m[2],shell,count=1,flags=re.S)
+    if default:
+        assert paragraph.findall(shell)==paragraph.findall(text),(k,c,'paragraph mismatch')
     write(route,shell)
     return route
 
@@ -199,8 +222,8 @@ for name,inner in sections:
     if name=='buy':inner=inner.replace('href="#languages"','href="/#languages"')+'<p><a href="/downloads/">Get the free print-ready PDF</a></p>'
     write('/'+name+'/',section_over(en,title,desc,inner))
 assert {n for n,_ in sections}=={'buy','downloads'}
-nav=''.join(f'<li><a href="{khanda(k)}">ಖಂಡ {kn(k)} · {kn(n)} ಅಧ್ಯಾಯಗಳು</a></li>' for k,n in enumerate(counts,1))
-write(book+'chapters/',section_over(kn_shell,'ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು','ಮುದ್ಗಲ ಪುರಾಣದ ಒಂಬತ್ತು ಖಂಡಗಳು ಮತ್ತು ೪೨೮ ಅಧ್ಯಾಯಗಳ ಪರಿವಿಡಿ.',f'<ol class="crawlable-list">{nav}</ol>'))
+nav=edition_ui.list_markup((khanda(k),f'ಖಂಡ {kn(k)} · {kn(n)} ಅಧ್ಯಾಯಗಳು') for k,n in enumerate(counts,1))
+write(book+'chapters/',section_over(kn_shell,'ಖಂಡಗಳು ಮತ್ತು ಅಧ್ಯಾಯಗಳು','ಮುದ್ಗಲ ಪುರಾಣದ ಒಂಬತ್ತು ಖಂಡಗಳು ಮತ್ತು ೪೨೮ ಅಧ್ಯಾಯಗಳ ಪರಿವಿಡಿ.',nav))
 # The Next.js postbuild publishes the JSON contract first, then renders the
 # indexable web reader and EPUB from those exact same versioned chapter files.
 content_api.build(out, counts, get_chapters, json.loads((site / 'redesign/verse-audio.json').read_text()))
@@ -212,8 +235,8 @@ write('/', translated_editions.home_cards(home,localized_editions))
 epub_chapters=[]
 routes=['/','/about-the-purana/','/our-mission/','/kn/about-the-purana/','/kn/our-mission/','/downloads/','/buy/',book,book+'chapters/',book+'prarambha/']
 for k,n in enumerate(counts,1):
-    entries=''.join(f'<li><a href="{chapter(k,c)}">ಅಧ್ಯಾಯ {kn(c)}</a></li>' for c in range(1,n+1))
-    write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',f'<ol class="crawlable-list">{entries}</ol>'))
+    entries=edition_ui.list_markup((chapter(k,c),f'ಅಧ್ಯಾಯ {kn(c)}') for c in range(1,n+1))
+    write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',entries))
     routes.append(khanda(k))
     for c in range(1,n+1):
         chapter_data = content_api.load(out,k,c)
@@ -222,7 +245,7 @@ for k,n in enumerate(counts,1):
         epub_chapters.append((k,c,f'ಖಂಡ {kn(k)} · ಅಧ್ಯಾಯ {kn(c)}',text))
     print(f'Redesign Khanda {k}: {n} initial-HTML chapters')
 assert len(routes)==len(set(routes))==447
-routes.extend(translated_editions.render(out,localized_editions,en,section_over,write))
+routes.extend(translated_editions.render(out,localized_editions,adapt(read("kn/index.html"),"kn/index.html"),kn_shell,section_over,write,make_reader))
 assert all(file(r).is_file() for r in routes)
 (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{origin}{p}</loc></url>' for p in routes)+'</urlset>')
 

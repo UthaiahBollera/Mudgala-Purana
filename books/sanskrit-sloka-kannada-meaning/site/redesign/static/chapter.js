@@ -4,7 +4,10 @@
   const languageLink=document.querySelector('#reader-languages'), status=document.querySelector('#reading-status');
   const k=+document.body.dataset.khanda,c=+document.body.dataset.chapter;
   const modeButtons=[...document.querySelectorAll('[data-mode]')], initial=content.innerHTML;
-  const kn=n=>String(n).replace(/\d/g,d=>'೦೧೨೩೪೫೬೭೮೯'[+d]);
+  const code=document.body.dataset.edition||'kn';
+  const number=n=>code==='kn'?String(n).replace(/\d/g,d=>'೦೧೨೩೪೫೬೭೮೯'[+d]):String(n);
+  const verseLabel=document.body.dataset.verseLabel||'ಶ್ಲೋಕ';
+  const sizeLabel=document.body.dataset.sizeLabel||'ಅಕ್ಷರದ ಗಾತ್ರ';
   let scale=1,mode='grouped';
   function anchor(){
     const hash=location.hash.slice(1), old=/^v-(\d+)\.(\d+)\.(\d+)$/.exec(hash);
@@ -45,7 +48,7 @@
         const box=document.createElement('section'),tag=document.createElement('p'),vs=document.createElement('div'),ms=document.createElement('div');
         box.className='packed-group';tag.className='range-tag';ms.className='packed-meanings';
         const start=+pending[0].id.match(/v(\d+)$/)[1],last=+pending.at(-1).id.match(/v(\d+)$/)[1];
-        tag.textContent='ಶ್ಲೋಕ '+kn(start)+(last===start?'':'–'+kn(last));
+        tag.textContent=verseLabel+' '+number(start)+(last===start?'':'–'+number(last));
         pending[0].before(box);box.append(tag,vs,ms);
         for(const item of pending){const v=item.querySelector('.verse'),m=item.querySelector('.meaning');item.replaceChildren(v);vs.append(item);ms.append(m);}
         pending=[];
@@ -60,9 +63,9 @@
     }
     content.replaceChildren(chapter);
   }
-  K.addEventListener('change',()=>location.assign(readingEdition.chapter(+K.value,1)));
-  C.addEventListener('change',()=>location.assign(readingEdition.chapter(k,+C.value)));
-  L.addEventListener('change',()=>{const choice=L.value;L.value='kn';if(choice==='browse')location.assign(languagePath());else readingEdition.remember(choice);});
+  K.addEventListener('change',()=>location.assign(K.selectedOptions[0]?.dataset.url||readingEdition.chapter(+K.value,1)));
+  C.addEventListener('change',()=>location.assign(C.selectedOptions[0]?.dataset.url||readingEdition.chapter(k,+C.value)));
+  L.addEventListener('change',()=>{const choice=L.value;const target=L.selectedOptions[0]?.dataset.url;L.value=code;if(choice==='browse')location.assign(languagePath());else if(target&&choice!==code)location.assign(target+(anchor()?'#'+anchor():''));else readingEdition.remember(choice);});
   languageLink.addEventListener('click',()=>{languageLink.href=languagePath();});
   content.addEventListener('click',e=>{
     const link=e.target.closest('a[href^="#"]');
@@ -78,9 +81,9 @@
     for(const x of modeButtons)x.setAttribute('aria-pressed',String(x===button));
     render();pane.scrollTop=top;align(anchor());status.textContent=button.textContent;
   }));
-  function resize(delta){scale=Math.min(1.4,Math.max(.9,Math.round((scale+delta)*100)/100));pane.style.setProperty('--reading-scale',String(scale));status.textContent='ಅಕ್ಷರದ ಗಾತ್ರ '+Math.round(scale*100)+'%';}
+  function resize(delta){scale=Math.min(1.4,Math.max(.9,Math.round((scale+delta)*100)/100));pane.style.setProperty('--reading-scale',String(scale));status.textContent=sizeLabel+' '+Math.round(scale*100)+'%';}
   document.querySelector('#smaller').addEventListener('click',()=>resize(-.1));
   document.querySelector('#larger').addEventListener('click',()=>resize(.1));
-  readingEdition.remember('kn');document.body.classList.remove('no-enhancements');
+  readingEdition.remember(code);document.body.classList.remove('no-enhancements');
   render();if(anchor())requestAnimationFrame(()=>align(anchor()));
 })();
