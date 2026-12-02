@@ -78,10 +78,13 @@ import translated_editions as translated
 original='ಧ್ಯಾಯೇ ಸ್ಥಿರೇಣ ಚಿತ್ತೇನ ಗಣೇಶಂ ಸರ್ವಸಿದ್ಧಿದಮ್ । ಬುದ್ಧಿಪ್ರಕಾಶಕಂ ಪೂರ್ಣಂ ಯೋಗಿನಾಂ ಹೃದಿ ಸಂಸ್ಥಿತಮ್ ॥೧॥'
 assert translated.roman(translated.deva(original)) == 'Dhyāye sthireṇa cittena Gaṇeśaṁ sarvasiddhidam | Buddhiprakāśakaṁ pūrṇaṁ yogināṁ hṛdi saṁsthitam ||1||'
 assert translated.deva('ಶ್ರೀಗಣೇಶಃ ೤ ಶ್ಲೋಕಃ ೥೧೥') == 'श्रीगणेशः । श्लोकः ॥१॥'
+assert translated.shloka('fr',original)==translated.shloka('en',original)
+assert translated.to_telugu('भगवद्गीता । शिवः ॥१२॥')=='భగవద్గీతా । శివః ॥౧౨॥'
+assert translated.to_tamil('भगवद्गीता दुःख कृष्ण सिंह ॥१२॥')=='ப⁴க³வத்³கீ³தா து³ஃக² க்ரு²ஷ்ண ஸிஂஹ ॥௧௨॥'
 audio_policy=translated.audio_allowlist(Path(__file__).resolve().parents[1]/'redesign/translated-audio.json')
 for ed in extra:
     code=ed['code']
-    script='sa-Latn' if code=='en' else 'sa-Deva'
+    script=translated.SCRIPT[code]
     detail=get(ed['apiUrl'])
     cover=(out / ed['webUrl'].strip('/') / 'index.html').read_text(encoding='utf-8')
     assert 'class="edition-hero"' in cover and 'class="edition-kicker"' in cover
@@ -116,6 +119,7 @@ for ed in extra:
                     assert 'audio' not in pair
                 assert f'id="{pair["anchor"]}"' in page
                 if pair['status']=='text':
+                    assert pair['sanskrit'][script] == translated.shloka(code,original_pair['sanskrit']['sa-Knda'])
                     assert pair['sanskrit'][script] in unescape(page)
                     assert pair['translations'][code] in unescape(page)
     assert ed['chapterCount']==chapters

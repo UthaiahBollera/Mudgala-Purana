@@ -144,7 +144,7 @@ def make_reader(k,c,text,has_audio=False,code='kn',cfg=None,available=None,alter
     shell=re.sub(r'<title>.*?</title>',f'<title>{escape(chapter_name)} | {escape(name)}</title>',shell,count=1)
     desc=(f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}, ಅಧ್ಯಾಯ {kn(c)}. ಕನ್ನಡ ಲಿಪಿಯ ಸಂಸ್ಕೃತ ಶ್ಲೋಕಗಳು ಮತ್ತು ಕನ್ನಡ ಅರ್ಥವನ್ನು ಉಚಿತವಾಗಿ ಓದಿ.'
           if default else f'{name} · {chapter_name}')
-    script='sa-Knda' if default else 'sa-Latn' if code=='en' else 'sa-Deva'
+    script='sa-Knda' if default else translated_editions.SCRIPT[code]
     data={'@context':'https://schema.org','@type':'Chapter','name':chapter_name,'position':c,'url':origin+route,'inLanguage':[script,code],'isPartOf':{'@id':origin+base+'#book'}}
     head=f'<meta name="description" content="{escape(desc,quote=True)}"><script type="application/ld+json">{json.dumps(data,ensure_ascii=False)}</script>'
     if has_audio:
@@ -331,7 +331,7 @@ class Audit(HTMLParser):
             if k in a:self.refs.append(a[k])
 aliases={r:Audit(file(r).read_text()) for r in routes}
 for route,audit in aliases.items():
-    assert audit.h1==1 and audit.page_lang in ('kn','en','sa','hi') and audit.noindex==preview, route
+    assert audit.h1==1 and audit.page_lang in {'kn',*translated_editions.CONFIG} and audit.noindex==preview, route
     for link in audit.refs:
         url=urlsplit(urljoin(origin+route,link))
         if url.netloc!=urlsplit(origin).netloc:continue

@@ -20,7 +20,21 @@ CONFIG = {
     'hi': dict(title='मुद्गल पुराण', name='हिन्दी', chapter='अध्याय', khanda='खण्ड',
                meaning='अर्थ', verses='श्लोक', home='अध्याय सूची',
                uncertain='मूल पाठ या कन्नड़ अर्थ में यह अंश अस्पष्ट है।', gap='मूल श्लोक उपलब्ध नहीं है।'),
+    'fr': dict(title='Mudgala Purana', name='Français', chapter='Chapitre', khanda='Khanda',
+               meaning='Sens', verses='Verset', home='Liste des chapitres',
+               uncertain='La lecture du texte source ou de son explication kannada est incertaine.', gap='Le verset source est indisponible.'),
+    'ta': dict(title='முத்கல புராணம்', name='தமிழ்', chapter='அத்தியாயம்', khanda='காண்டம்',
+               meaning='பொருள்', verses='சுலோகம்', home='அத்தியாயப் பட்டியல்',
+               uncertain='மூலப் பாடத்திலோ கன்னட விளக்கத்திலோ ஐயம் உள்ளது.', gap='மூலச் சுலோகம் கிடைக்கவில்லை.'),
+    'te': dict(title='ముద్గల పురాణం', name='తెలుగు', chapter='అధ్యాయం', khanda='ఖండం',
+               meaning='అర్థం', verses='శ్లోకం', home='అధ్యాయాల జాబితా',
+               uncertain='మూలపాఠంలో లేదా కన్నడ వివరణలో ఈ భాగం అనిశ్చితంగా ఉంది.', gap='మూల శ్లోకం అందుబాటులో లేదు.'),
 }
+SCRIPT = {'sa':'sa-Deva', 'hi':'sa-Deva', 'en':'sa-Latn', 'fr':'sa-Latn',
+          'ta':'sa-Taml', 'te':'sa-Telu'}
+MEANING_SCRIPT = {'sa':r'[\u0900-\u097f]', 'hi':r'[\u0900-\u097f]',
+                  'en':r'[A-Za-z]', 'fr':r'[A-Za-z]', 'ta':r'[\u0b80-\u0bff]',
+                  'te':r'[\u0c00-\u0c7f]'}
 # Brahmic Unicode aligns the ordinary Kannada letters, signs and digits with
 # Devanagari. The two legacy verse delimiters are explicit exceptions, not edits
 # to the Kannada source. Fail closed for any unknown Kannada code point.
@@ -72,6 +86,58 @@ def roman(s):
     result = re.sub(r'(^|[|]+\s*)([a-zṛṅñṭḍṇśṣḷāīū])', lambda m:m[1]+m[2].upper(), result)
     return re.sub(r'\bgaṇeś', 'Gaṇeś',result)
 
+# Independent mappings for the supported Sanskrit letters only. Fail closed on
+# an unrecognized Sanskrit character, rather than silently mixing scripts.
+# Tamil uses conventional superscripts to preserve Sanskrit consonant contrasts.
+# Dependent vowel marks or the pulli must attach before a superscript.
+# References: Unicode Core Specification 17 ch. 12; Lipi Lekhika Script Guide.
+TELUGU = {v: chr(k - 0x80) for k,v in MAP.items()
+          if isinstance(v,str) and v not in ('।','॥') and k not in (0xCD5,0xCD6)}
+TELUGU.update({'ँ':'ఁ', 'ं':'ం', 'ः':'ః', 'ऽ':'ఽ', 'ॐ':'ఓం', '।':'।', '॥':'॥'})
+TAMIL_CONSONANTS = dict(zip("कखगघङचछजझञटठडढणतथदधनपफबभमयरऱलळवशषसह",
+    "க க² க³ க⁴ ங ச ச² ஜ ஜ² ஞ ட ட² ட³ ட⁴ ண த த² த³ த⁴ ந ப ப² ப³ ப⁴ ம ய ர ற ல ள வ ஶ ஷ ஸ ஹ".split(), strict=True))
+TAMIL_VOWELS = dict(zip("अआइईउऊऋॠऌॡऎएऐऒओऔ",
+    "அ ஆ இ ஈ உ ஊ ரு² ரூ² லு² லூ² எ ஏ ஐ ஒ ஓ ஔ".split(), strict=True))
+TAMIL_MARKS = dict(zip("ािीुूृॄॢॣॆेैॊोौ्",
+    "ா ி ீ ு ூ ்ரு² ்ரூ² ்லு² ்லூ² ெ ே ை ொ ோ ௌ ்".split(), strict=True))
+TAMIL_OTHER = {'ं':'ஂ','ँ':'ம்³','ः':'ஃ','ऽ':'(அ)','ॐ':'ௐ','।':'।','॥':'॥'}
+TAMIL_OTHER.update(dict(zip("०१२३४५६७८९", "௦௧௨௩௪௫௬௭௮௯", strict=True)))
+
+def to_telugu(text):
+    if any('\u0900' <= c <= '\u097f' and c not in TELUGU for c in text):
+        raise ValueError('Unsupported Telugu transliteration source character')
+    return ''.join(TELUGU.get(c,c) for c in text)
+
+def to_tamil(text):
+    parts = []
+    i = 0
+    while i < len(text):
+        char=text[i]
+        i+=1
+        if char in TAMIL_CONSONANTS:
+            cons=TAMIL_CONSONANTS[char]
+            mark=''
+            if i < len(text) and text[i] in TAMIL_MARKS:
+                mark=TAMIL_MARKS[text[i]]
+                i+=1
+            # Vocalic r/l uses a compound mark that ends in its own digit.
+            if mark.startswith('்') and len(mark)>1:
+                parts.append(cons[0]+mark[0]+cons[1:]+mark[1:])
+            else:
+                parts.append(cons[0]+mark+cons[1:])
+        elif char in TAMIL_VOWELS or char in TAMIL_OTHER:
+            parts.append(TAMIL_VOWELS.get(char) or TAMIL_OTHER[char])
+        elif '\u0900' <= char <= '\u097f':
+            raise ValueError(f'Unsupported Tamil transliteration source character U+{ord(char):04X}')
+        else:
+            parts.append(char)
+    return ''.join(parts)
+
+def shloka(code, original):
+    d=deva(original)
+    return {'sa-Latn':roman, 'sa-Taml':to_tamil, 'sa-Telu':to_telugu}.get(SCRIPT[code],lambda s:s)(d)
+
+
 def source_sha(verses):
     keys = ('id','status','sanskrit','translations','sanskritReadingUncertain','translationReadingUncertain')
     return sha256(api.serialized([{k:v[k] for k in keys if k in v} for v in verses])).hexdigest()
@@ -105,9 +171,8 @@ def load(out, root):
                     continue
                 m=doc['meanings'][v['id']]
                 assert isinstance(m,str) and m.strip() and not re.search(r'[\u0c80-\u0cff]',m), v['id']
-                assert code=='en' or re.search(r'[\u0900-\u097f]',m), v['id']
-                original=deva(v['sanskrit']['sa-Knda'])
-                if code=='en': roman(original)
+                assert re.search(MEANING_SCRIPT[code],m), (code,v['id'])
+                assert shloka(code, v['sanskrit']['sa-Knda']), (code,v['id'])
             chapters[k,c]=(source,doc)
         if chapters:
             editions[code]=chapters
@@ -153,7 +218,7 @@ def render(out, editions, edition_template, list_template, section_over, write, 
         localized=localized.replace('href="/kn/mudgala-purana/"',f'href="{web}"').replace(' aria-current="page"','')
         localized=localized.replace('<a class="mast-brand" href="/">',f'<a class="mast-brand" href="{web}">')
         assert f'<html lang="{code}">' in localized
-        script='sa-Latn' if code=='en' else 'sa-Deva'
+        script=SCRIPT[code]
         lang={'sanskrit':[script],'translations':[code]}
         rev=sha256(api.serialized([(f'{k}.{c}',doc) for (k,c),(_,doc) in sorted(chapters.items())])).hexdigest()
         meta=dict(apiVersion=1,contentRevision=rev,edition=code)
@@ -191,9 +256,8 @@ def render(out, editions, edition_template, list_template, section_over, write, 
                     blocks.append(dict(type='verse',verseId=v['id']))
                     body+=f'<article id="{v["anchor"]}" tabindex="-1">'
                     if v['status']=='text':
-                        sloka=deva(v0['sanskrit']['sa-Knda'])
+                        sloka=shloka(code, v0['sanskrit']['sa-Knda'])
                         meaning=doc['meanings'][v['id']]
-                        sloka=roman(sloka) if code=='en' else sloka
                         v.update(sanskrit={script:sloka},translations={code:meaning})
                         if share_audio and 'audio' in v0:
                             v['audio']=v0['audio']
