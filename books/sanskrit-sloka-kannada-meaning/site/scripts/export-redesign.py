@@ -283,3 +283,10 @@ for route,audit in aliases.items():
         assert target.is_file(),(route,link)
         if url.fragment and url.path in aliases:assert url.fragment in aliases[url.path].ids,(route,link)
 print(f'PASS: {len(aliases)} semantic pages, local assets, links and verse fragments validated.')
+
+# Let GitHub Actions confirm the exact Git revision presently live.
+commit = os.environ.get('VERCEL_GIT_COMMIT_SHA', '')
+if os.environ.get('VERCEL_ENV') == 'production' and re.fullmatch(r'[0-9a-f]{40}', commit):
+    (out/'build-info.json').write_text(json.dumps({'commit':commit})+'\n', encoding='utf-8')
+else:
+    (out/'build-info.json').unlink(missing_ok=True)

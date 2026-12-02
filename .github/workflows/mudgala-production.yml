@@ -1,0 +1,70 @@
+name: Mudgala Purana CI and release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mudgala-release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Mudgala release quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: books/sanskrit-sloka-kannada-meaning/site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: books/sanskrit-sloka-kannada-meaning/site/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - run: npm ci
+      - name: Build and validate the reader, API, and downloads
+        run: npm run build
+      - name: Check mobile reading routes in Chrome
+        run: node scripts/release-browser-smoke.mjs
+
+  live:
+    name: Verify Mudgala production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - name: Verify the exact commit on the production domain
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin=https://mudgalapurana.com
+          observed=""
+          for i in $(seq 1 32); do
+            observed=$(curl --silent --show-error --fail --max-time 8 \
+              "$origin/build-info.json?commit=$EXPECTED_SHA" 2>/dev/null \
+              | jq -er '.commit' 2>/dev/null) || observed=""
+            if [[ "$observed" == "$EXPECTED_SHA" ]]; then
+              curl --silent --show-error --fail --max-time 15 "$origin/" -o /dev/null
+              curl --silent --show-error --fail --max-time 15 "$origin/api/v1/catalog.json" \
+                | jq -e '.apiVersion == 1 and any(.editions[]; .code == "kn")' >/dev/null
+              echo "Verified production commit $EXPECTED_SHA"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Vercel did not serve this exact commit from mudgalapurana.com during verification."
+          exit 1
