@@ -15,19 +15,23 @@ export function isPublicPage(path) {
   return !!match && (!match[2] || /^[1-9]\d?$/.test(match[2]) && Number(match[2]) <= chapters[Number(match[1])-1]);
 }
 
-export function buildPayload(data) {
+const sources = new Set(['search','social','referral','internal','no_referrer']);
+
+export function buildPayload(data, country) {
   if (!data || Array.isArray(data) || typeof data !== 'object' ||
-      !isPublicPage(data.path) || typeof data.client !== 'string' ||
+      !isPublicPage(data.path) || !sources.has(data.source) || typeof data.client !== 'string' ||
       !/^[1-9]\d{8,9}\.[1-9]\d{8,9}$/.test(data.client)) return null;
   const keys = Object.keys(data).sort().join(',');
-  let params = {page_location: origin + data.path};
+  let params = {page_location: origin + data.path, mp_arrival_source: data.source};
   if (data.event === 'file_download') {
-    if (keys !== 'client,event,format,path' || !publicFiles.has(data.format)) return null;
+    if (keys !== 'client,event,format,path,source' || !publicFiles.has(data.format)) return null;
     const path = publicFiles.get(data.format);
     params = {...params, file_name: path.split('/').at(-1), file_extension: data.format, link_url: origin + path};
-  } else if (data.event !== 'page_view' || keys !== 'client,event,path') return null;
+  } else if (data.event !== 'page_view' || keys !== 'client,event,path,source') return null;
   return {client_id:data.client, consent:{ad_user_data:'DENIED',ad_personalization:'DENIED'},
-    events:[{name:data.event,params}]};
+    events:[{name:data.event,params}],
+    ...(typeof country === 'string' && /^[A-Z]{2}$/.test(country) && !['XX','ZZ','EU','AP'].includes(country)
+      ? {user_location:{country_id:country}} : {})};
 }
 
 const respond = (status) => new Response(null,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -53,12 +57,12 @@ export async function collect(request,env=process.env,post=fetch) {
   if (request.method !== 'POST') return respond(405);
   const headers=request.headers;
   if (headers.get('origin')!==origin || headers.get('sec-fetch-site')!=='same-origin' ||
-      !/(^|;\s*)__Host-mp-analytics=1(;|$)/.test(headers.get('cookie')||'') ||
+      !/(^|;\s*)__Host-mp-analytics-v2=1(;|$)/.test(headers.get('cookie')||'') ||
       headers.get('content-type')?.split(';')[0] !== 'application/json') return respond(403);
   const secret=env.MUDGALA_GA4_API_SECRET;
   if (typeof secret!=='string' || !/^[A-Za-z0-9_-]{10,128}$/.test(secret)) return respond(503);
   let payload;
-  try { payload=buildPayload(await readJson(request)); }
+  try { payload=buildPayload(await readJson(request), headers.get('x-vercel-ip-country')); }
   catch { return respond(400); }
   if (!payload) return respond(400);
   const endpoint=new URL('https://www.google-analytics.com/mp/collect');

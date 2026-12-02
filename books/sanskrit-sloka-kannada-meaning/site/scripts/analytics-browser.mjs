@@ -32,7 +32,7 @@ const server=createServer({key:await readFile(key),cert:await readFile(cert)},as
     for await (const chunk of req)chunks.push(chunk);
     const body=Buffer.concat(chunks);
     network.push({headers:req.headers,body:JSON.parse(body)});
-    const response=await collect(new Request(url,{method:req.method,headers:req.headers,body}),{VERCEL_ENV:'production',MUDGALA_GA4_API_SECRET:'synthetic-test-only'},async(u,init)=>{
+    const response=await collect(new Request(url,{method:req.method,headers:{...req.headers,'x-vercel-ip-country':'IN','x-vercel-ip-city':'hidden'},body}),{VERCEL_ENV:'production',MUDGALA_GA4_API_SECRET:'synthetic-test-only'},async(u,init)=>{
       seen.push(JSON.parse(init.body));
       return new Response(null,{status:204});
     });
@@ -53,7 +53,18 @@ try {
     const page=await client.newPage();
   page.setDefaultTimeout(6000);
   await page.evaluateOnNewDocument(()=>{window.replies=[];const fetcher=window.fetch;window.fetch=async(...args)=>{const r=await fetcher(...args);window.replies.push(r.status);return r;};});
+  await page.setCookie({name:'__Host-mp-analytics',value:'1',url:origin+'/',secure:true,sameSite:'Strict'});
   await page.goto(origin+path+'?search=must-not-leave#private-token',{waitUntil:'domcontentloaded',timeout:8000});
+  await page.waitForSelector('#cookie-banner',{visible:true});
+  assert.equal(network.length,0);
+  // The old opt-in is not consent to the new data. The old reject remains respected.
+  await page.setCookie({name:'__Host-mp-analytics',value:'0',url:origin+'/',secure:true,sameSite:'Strict'});
+  await page.reload();
+  await page.waitForSelector('aside:not([hidden])');
+  assert.equal(await page.$eval('#cookie-banner',b=>b.hidden),true);
+  assert.equal(network.length,0);
+  await page.deleteCookie({name:'__Host-mp-analytics',url:origin+'/'});
+  await page.reload();
   await page.setViewport({width:320,height:568,isMobile:true});
   await page.waitForSelector('#cookie-banner',{visible:true});
   assert.equal(network.length,0);
@@ -80,6 +91,7 @@ try {
   for(const {headers,body} of network) {
     assert.equal(headers.referer,undefined);
     assert.equal(body.path,path);
+    assert.equal(body.source,'no_referrer');
     assert.ok(!JSON.stringify(body).includes('private'));
   }
   await page.click(settings);
@@ -89,8 +101,18 @@ try {
   await page.reload();
   assert.equal(await page.$eval('#cookie-banner',b=>b.hidden),true);
   assert.equal(network.length,3);
+  await page.goto(origin+path, {referer:'https://www.google.co.in/search?q=private-search'});
+  await page.click(settings);
+  await page.click(accept);
+  await page.waitForFunction(()=>window.replies.length===1);
+  assert.equal(network.length,4);
+  assert.equal(network.at(-1).headers.referer,undefined);
+  assert.equal(network.at(-1).body.source,'search');
+  assert.equal(seen.at(-1).events[0].params.mp_arrival_source,'search');
+  assert.deepEqual(seen.at(-1).user_location,{country_id:'IN'});
+  for(const value of ['private-search','google.co.in','hidden']) assert.ok(!JSON.stringify(seen).includes(value));
   await page.goto('https://preview.vercel.app'+path);
   assert.equal(await page.$eval('aside',a=>a.hidden),true);
-  assert.equal(network.length,3);
+  assert.equal(network.length,4);
   console.log('PASS: mobile banner, remembered rejection, settings focus, acceptance, both file formats, revocation, and no preview events.');
 } finally {await client?.close();server.closeAllConnections();server.close();await rm(dir,{recursive:true,force:true});}
