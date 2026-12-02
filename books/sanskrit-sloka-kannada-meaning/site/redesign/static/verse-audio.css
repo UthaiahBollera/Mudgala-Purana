@@ -1,0 +1,6 @@
+.reader-content .review-sloka:has(>.verse-audio-play){display:flow-root}
+.verse-audio-play{float:inline-end;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:44px;min-height:44px;margin-inline-start:.35rem;border:1px solid transparent;border-radius:.6rem;background:transparent;color:inherit;font:inherit;font-size:.85em;cursor:pointer;vertical-align:middle}
+.verse-audio-play:is(:hover,:focus-visible,[aria-pressed="true"]){border-color:currentColor}
+.verse-audio-play:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.verse-audio-credit,.verse-audio-message{font-size:.875rem;color:inherit}
+@media print{.verse-audio-play,.verse-audio-credit,.verse-audio-message{display:none}}
