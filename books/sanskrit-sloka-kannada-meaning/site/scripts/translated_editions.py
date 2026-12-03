@@ -29,12 +29,15 @@ CONFIG = {
     'te': dict(title='ముద్గల పురాణం', name='తెలుగు', chapter='అధ్యాయం', khanda='ఖండం',
                meaning='అర్థం', verses='శ్లోకం', home='అధ్యాయాల జాబితా',
                uncertain='మూలపాఠంలో లేదా కన్నడ వివరణలో ఈ భాగం అనిశ్చితంగా ఉంది.', gap='మూల శ్లోకం అందుబాటులో లేదు.'),
+    'ru': dict(title='Мудгала-пурана', name='Русский', chapter='Глава', khanda='Кханда', meaning='Смысл', verses='Стих', home='Список глав', uncertain='Чтение исходного текста или толкования на каннада неясно.', gap='Исходный стих недоступен.'),
+    'zh': dict(title='《穆德伽罗往世书》', name='简体中文', chapter='章', khanda='篇', meaning='释义', verses='偈颂', home='章节目录', uncertain='原文或卡纳达语释义在此处有疑义。', gap='未找到此偈颂的原文。'),
+    'ar': dict(title='مودغالا بورانا', name='العربية', chapter='الفصل', khanda='القسم', meaning='المعنى', verses='البيت', home='قائمة الفصول', uncertain='في قراءة النص الأصلي أو شرحه بالكنادية موضع غير مؤكد.', gap='النص الأصلي لهذا البيت غير متاح.'),
 }
 SCRIPT = {'sa':'sa-Deva', 'hi':'sa-Deva', 'en':'sa-Latn', 'fr':'sa-Latn',
-          'ta':'sa-Taml', 'te':'sa-Telu'}
+          'ta':'sa-Taml', 'te':'sa-Telu', 'ru':'sa-Latn', 'zh':'sa-Latn', 'ar':'sa-Latn'}
 MEANING_SCRIPT = {'sa':r'[\u0900-\u097f]', 'hi':r'[\u0900-\u097f]',
                   'en':r'[A-Za-z]', 'fr':r'[A-Za-z]', 'ta':r'[\u0b80-\u0bff]',
-                  'te':r'[\u0c00-\u0c7f]'}
+                  'te':r'[\u0c00-\u0c7f]', 'ru':'[\u0400-\u04ff]', 'zh':'[\u3400-\u9fff]', 'ar':'[\u0620-\u064a]'}
 # Brahmic Unicode aligns the ordinary Kannada letters, signs and digits with
 # Devanagari. The two legacy verse delimiters are explicit exceptions, not edits
 # to the Kannada source. Fail closed for any unknown Kannada code point.
@@ -217,7 +220,7 @@ def render(out, editions, edition_template, list_template, section_over, write, 
             'href="/kn/mudgala-purana/khanda-1/1/"',f'href="{paths(code,*min(chapters))[0]}"')
         localized=localized.replace('href="/kn/mudgala-purana/"',f'href="{web}"').replace(' aria-current="page"','')
         localized=localized.replace('<a class="mast-brand" href="/">',f'<a class="mast-brand" href="{web}">')
-        assert f'<html lang="{code}">' in localized
+        assert f'<html lang="{code}"{edition_ui.direction_attribute(code)}>' in localized
         script=SCRIPT[code]
         lang={'sanskrit':[script],'translations':[code]}
         rev=sha256(api.serialized([(f'{k}.{c}',doc) for (k,c),(_,doc) in sorted(chapters.items())])).hexdigest()
@@ -261,7 +264,7 @@ def render(out, editions, edition_template, list_template, section_over, write, 
                         v.update(sanskrit={script:sloka},translations={code:meaning})
                         if share_audio and 'audio' in v0:
                             v['audio']=v0['audio']
-                        body+=f'<p class="verse" lang="{script}"><a class="num" href="#{v["anchor"]}">{v["number"]}</a> {escape(sloka)}</p><p class="meaning" lang="{code}"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
+                        body+=f'<p class="verse" lang="{script}"{edition_ui.shloka_direction_attribute(code, script)}><a class="num" href="#{v["anchor"]}">{v["number"]}</a> {escape(sloka)}</p><p class="meaning" lang="{code}"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
                         if v.get('sanskritReadingUncertain') or v.get('translationReadingUncertain'):
                             body+=f'<p><small>{cfg["uncertain"]}</small></p>'
                     else:

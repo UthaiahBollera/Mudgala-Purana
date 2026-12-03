@@ -42,10 +42,16 @@ try {
   for(const width of [320, 390, 1280]){
     await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
     for(const {url,selector,lang} of routes) {
+      const rtl=lang==='ar'||lang==='ur';
       const r=await page.goto(origin+url,{waitUntil:'load'});
       assert.equal(r?.status(),200,url);
       const info=await page.evaluate(s=>({has:!!document.querySelector(s),lang:document.documentElement.lang,
         overflow:document.documentElement.scrollWidth>innerWidth+1,
+        dir:document.documentElement.dir,
+        verseDir:document.querySelector(s+' .verse')?.dir,
+        verseLang:document.querySelector(s+' .verse')?.lang,
+        meaningDirection:getComputedStyle(document.querySelector(s+' .meaning')||document.documentElement).direction,
+        verseAnchor:document.querySelector(s+' .verse a.num')?.getAttribute('href'),
         headings:document.querySelectorAll('h1').length,
         missingLabels:[...document.querySelectorAll('.reader-toolbar select,.reader-toolbar button')]
           .filter(e=>!e.getAttribute('aria-label')&&!e.textContent.trim()).length}),selector);
@@ -54,6 +60,12 @@ try {
       assert.equal(info.headings,1,url+' must have one primary heading');
       assert.equal(info.missingLabels,0,url+' unnamed reader controls');
       if(lang) assert.equal(info.lang,lang,url);
+      if(rtl) {
+        assert.equal(info.dir,'rtl',url+' RTL document');
+        assert.equal(info.verseDir,info.verseLang?.endsWith('-Arab')?'rtl':'ltr',url+' Sanskrit direction must match its script');
+        assert.equal(info.meaningDirection,'rtl',url+' meaning must read RTL');
+        assert.equal(info.verseAnchor,selector,url+' verse link target');
+      }
     }
   }
   // The first tab stop must be the skip link and keyboard must operate zoom.

@@ -91,7 +91,8 @@ import translated_editions as translated
 original='ಧ್ಯಾಯೇ ಸ್ಥಿರೇಣ ಚಿತ್ತೇನ ಗಣೇಶಂ ಸರ್ವಸಿದ್ಧಿದಮ್ । ಬುದ್ಧಿಪ್ರಕಾಶಕಂ ಪೂರ್ಣಂ ಯೋಗಿನಾಂ ಹೃದಿ ಸಂಸ್ಥಿತಮ್ ॥೧॥'
 assert translated.roman(translated.deva(original)) == 'Dhyāye sthireṇa cittena Gaṇeśaṁ sarvasiddhidam | Buddhiprakāśakaṁ pūrṇaṁ yogināṁ hṛdi saṁsthitam ||1||'
 assert translated.deva('ಶ್ರೀಗಣೇಶಃ ೤ ಶ್ಲೋಕಃ ೥೧೥') == 'श्रीगणेशः । श्लोकः ॥१॥'
-assert translated.shloka('fr',original)==translated.shloka('en',original)
+for roman_edition in ('fr', 'ru', 'zh', 'ar'):
+    assert translated.shloka(roman_edition, original) == translated.shloka('en', original)
 assert translated.to_telugu('भगवद्गीता । शिवः ॥१२॥')=='భగవద్గీతా । శివః ॥౧౨॥'
 assert translated.to_tamil('भगवद्गीता दुःख कृष्ण सिंह ॥१२॥')=='ப⁴க³வத்³கீ³தா து³ஃக² க்ரு²ஷ்ண ஸிஂஹ ॥௧௨॥'
 audio_policy=translated.audio_allowlist(Path(__file__).resolve().parents[1]/'redesign/translated-audio.json')
@@ -114,7 +115,8 @@ for ed in extra:
             assert doc['languages']=={'sanskrit':[script],'translations':[code]}
             assert [x['id'] for x in doc['verses']]==[x['id'] for x in src['verses']]
             page=(out / doc['webUrl'].strip('/') / 'index.html').read_text(encoding='utf-8')
-            assert f'<html lang="{code}">' in page and 'class="reader-toolbar"' in page
+            direction = translated.edition_ui.direction_attribute(code)
+            assert f'<html lang="{code}"{direction}>' in page and 'class="reader-toolbar"' in page
             assert 'id="chapter-select"' in page and 'id="reader-scroll"' in page
             assert 'data-mode="grouped"' in page and 'data-mode="individual"' in page
             assert '/redesign-assets/chapter.js' in page and 'class="reader-pagination"' in page
@@ -133,6 +135,8 @@ for ed in extra:
                 assert f'id="{pair["anchor"]}"' in page
                 if pair['status']=='text':
                     assert pair['sanskrit'][script] == translated.shloka(code,original_pair['sanskrit']['sa-Knda'])
+                    for key in ('sanskritReadingUncertain', 'translationReadingUncertain'):
+                        assert pair.get(key) == original_pair.get(key), (code, pair['id'], key)
                     assert pair['sanskrit'][script] in unescape(page)
                     assert pair['translations'][code] in unescape(page)
     assert ed['chapterCount']==chapters
