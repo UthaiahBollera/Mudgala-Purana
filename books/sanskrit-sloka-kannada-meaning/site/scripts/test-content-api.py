@@ -98,7 +98,9 @@ assert translated.to_tamil('भगवद्गीता दुःख कृष�
 assert translated.shloka('ml', original) == 'ധ്യായേ സ്ഥിരേണ ചിത്തേന ഗണേശം സര്വസിദ്ധിദമ് । ബുദ്ധിപ്രകാശകം പൂര്ണം യോഗിനാം ഹൃദി സംസ്ഥിതമ് ॥൧॥'
 assert translated.shloka('as', original) == 'ধ্যাযে স্থিৰেণ চিত্তেন গণেশং সৰ্ৱসিদ্ধিদম্ । বুদ্ধিপ্ৰকাশকং পূৰ্ণং যোগিনাং হৃদি সংস্থিতম্ ॥১॥'
 assert translated.shloka('or', original) == 'ଧ୍ୟାୟେ ସ୍ଥିରେଣ ଚିତ୍ତେନ ଗଣେଶଂ ସର୍ଵସିଦ୍ଧିଦମ୍ । ବୁଦ୍ଧିପ୍ରକାଶକଂ ପୂର୍ଣଂ ୟୋଗିନାଂ ହୃଦି ସଂସ୍ଥିତମ୍ ॥୧॥'
-for code in ('ml', 'as', 'or'):
+assert translated.shloka('mr',original) == translated.shloka('sa',original)
+assert translated.shloka('gu',original) == 'ધ્યાયે સ્થિરેણ ચિત્તેન ગણેશં સર્વસિદ્ધિદમ્ । બુદ્ધિપ્રકાશકં પૂર્ણં યોગિનાં હૃદિ સંસ્થિતમ્ ॥૧॥'
+for code in ('ml', 'as', 'or', 'gu'):
     try:
         translated.to_local_script(code, 'ॳ')
     except ValueError:

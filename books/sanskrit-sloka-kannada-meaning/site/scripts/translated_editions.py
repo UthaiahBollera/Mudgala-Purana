@@ -11,6 +11,8 @@ import content_api as api
 import edition_ui
 
 CONFIG = {
+    'mr': dict(title='मुद्गल पुराण', name='मराठी', chapter='अध्याय', khanda='खंड', meaning='अर्थ', verses='श्लोक', home='अध्यायसूची', uncertain='मूळ पाठात किंवा कन्नड अर्थात हा भाग अस्पष्ट आहे.', gap='मूळ श्लोक उपलब्ध नाही.'),
+    'gu': dict(title='મુદ્ગલ પુરાણ', name='ગુજરાતી', chapter='અધ્યાય', khanda='ખંડ', meaning='અર્થ', verses='શ્લોક', home='અધ્યાયોની યાદી', uncertain='મૂળ પાઠમાં અથવા કન્નડ અર્થમાં આ ભાગ અસ્પષ્ટ છે.', gap='મૂળ શ્લોક ઉપલબ્ધ નથી.'),
     'sa': dict(title='मुद्गलपुराणम्', name='संस्कृतम्', chapter='अध्यायः', khanda='खण्डः',
                meaning='अर्थः', verses='श्लोकः', home='अध्यायसूची',
                uncertain='मूलपाठे अथवा कन्नडार्थे अनिश्चितता अस्ति।', gap='अस्य श्लोकस्य पाठो नोपलभ्यते।'),
@@ -40,11 +42,11 @@ CONFIG = {
     'pt': dict(title='Mudgala Purana', name='Português', chapter='Capítulo', khanda='Khanda', meaning='Significado', verses='Verso', home='Lista de capítulos', uncertain='A leitura do texto original ou da explicação em canarês é incerta.', gap='O verso original não está disponível.'),
     'ja': dict(title='ムドガラ・プラーナ', name='日本語', chapter='章', khanda='カンダ', meaning='意味', verses='詩節', home='章一覧', uncertain='原文またはカンナダ語の解説に、解釈が確定していない箇所があります。', gap='原文の詩節が確認できません。'),
 }
-SCRIPT = {'sa':'sa-Deva', 'hi':'sa-Deva', 'en':'sa-Latn', 'fr':'sa-Latn',
+SCRIPT = {'mr':'sa-Deva', 'gu':'sa-Gujr', 'sa':'sa-Deva', 'hi':'sa-Deva', 'en':'sa-Latn', 'fr':'sa-Latn',
           'ta':'sa-Taml', 'te':'sa-Telu', 'ru':'sa-Latn', 'zh':'sa-Latn', 'ar':'sa-Latn',
           'ml':'sa-Mlym', 'as':'sa-Beng', 'or':'sa-Orya',
           'es':'sa-Latn', 'de':'sa-Latn', 'pt':'sa-Latn', 'ja':'sa-Latn'}
-MEANING_SCRIPT = {'sa':r'[\u0900-\u097f]', 'hi':r'[\u0900-\u097f]',
+MEANING_SCRIPT = {'mr':r'[\u0900-\u097f]', 'gu':r'[\u0a80-\u0aff]', 'sa':r'[\u0900-\u097f]', 'hi':r'[\u0900-\u097f]',
                   'en':r'[A-Za-z]', 'fr':r'[A-Za-z]', 'ta':r'[\u0b80-\u0bff]',
                   'te':r'[\u0c00-\u0c7f]', 'ru':'[\u0400-\u04ff]', 'zh':'[\u3400-\u9fff]', 'ar':'[\u0620-\u064a]',
                   'ml':r'[\u0d00-\u0d7f]', 'as':r'[\u0980-\u09ff]', 'or':r'[\u0b00-\u0b7f]',
@@ -151,6 +153,7 @@ def to_tamil(text):
 # for every published verse. Unknown letters fail closed on later chapters.
 LOCAL_SOURCE_ALPHABET = 'ंःअआइउऊएकखगघङचछजञटठडणतथदधनपबभमयरलवशषसहऽािीुूृेैोौ्।॥०१२३४५६७८९'
 LOCAL_SCRIPT_MAP = {
+    'gu': dict(zip(LOCAL_SOURCE_ALPHABET, 'ંઃઅઆઇઉઊએકખગઘઙચછજઞટઠડણતથદધનપબભમયરલવશષસહઽાિીુૂૃેૈોૌ્।॥૦૧૨૩૪૫૬૭૮૯', strict=True)),
     'ml': dict(zip(LOCAL_SOURCE_ALPHABET, 'ംഃഅആഇഉഊഏകഖഗഘങചഛജഞടഠഡണതഥദധനപബഭമയരലവശഷസഹഽാിീുൂൃേൈോൗ്।॥൦൧൨൩൪൫൬൭൮൯', strict=True)),
     'as': dict(zip(LOCAL_SOURCE_ALPHABET, 'ংঃঅআইউঊএকখগঘঙচছজঞটঠডণতথদধনপবভমযৰলৱশষসহঽািীুূৃেৈোৌ্।॥০১২৩৪৫৬৭৮৯', strict=True)),
     'or': dict(zip(LOCAL_SOURCE_ALPHABET, 'ଂଃଅଆଇଉଊଏକଖଗଘଙଚଛଜଞଟଠଡଣତଥଦଧନପବଭମୟରଲଵଶଷସହଽାିୀୁୂୃେୈୋୌ୍।॥୦୧୨୩୪୫୬୭୮୯', strict=True)),

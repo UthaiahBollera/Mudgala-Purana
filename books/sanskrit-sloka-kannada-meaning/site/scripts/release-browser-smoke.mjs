@@ -60,7 +60,7 @@ try {
       assert.equal(info.headings,1,url+' must have one primary heading');
       assert.equal(info.missingLabels,0,url+' unnamed reader controls');
       if(lang) assert.equal(info.lang,lang,url);
-      if (['ml','as','or'].includes(lang)) {
+      if (['ml','as','or','mr','gu'].includes(lang)) {
         assert.equal(info.verseLang,script,url+' local Sanskrit script');
         assert.equal(info.verseAnchor,selector,url+' verse link target');
       }
