@@ -32,12 +32,17 @@ CONFIG = {
     'ru': dict(title='Мудгала-пурана', name='Русский', chapter='Глава', khanda='Кханда', meaning='Смысл', verses='Стих', home='Список глав', uncertain='Чтение исходного текста или толкования на каннада неясно.', gap='Исходный стих недоступен.'),
     'zh': dict(title='《穆德伽罗往世书》', name='简体中文', chapter='章', khanda='篇', meaning='释义', verses='偈颂', home='章节目录', uncertain='原文或卡纳达语释义在此处有疑义。', gap='未找到此偈颂的原文。'),
     'ar': dict(title='مودغالا بورانا', name='العربية', chapter='الفصل', khanda='القسم', meaning='المعنى', verses='البيت', home='قائمة الفصول', uncertain='في قراءة النص الأصلي أو شرحه بالكنادية موضع غير مؤكد.', gap='النص الأصلي لهذا البيت غير متاح.'),
+    'ml': dict(title='മുദ്ഗലപുരാണം', name='മലയാളം', chapter='അധ്യായം', khanda='ഖണ്ഡം', meaning='അർത്ഥം', verses='ശ്ലോകം', home='അധ്യായപ്പട്ടിക', uncertain='മൂലപാഠത്തിലോ കന്നഡ വ്യാഖ്യാനത്തിലോ ഈ ഭാഗം അവ്യക്തമാണ്.', gap='മൂലശ്ലോകം ലഭ്യമല്ല.'),
+    'as': dict(title='মুদ্গল পুৰাণ', name='অসমীয়া', chapter='অধ্যায়', khanda='খণ্ড', meaning='অৰ্থ', verses='শ্লোক', home='অধ্যায়ৰ তালিকা', uncertain='মূল পাঠ বা কন্নড় ব্যাখ্যাত এই অংশ অস্পষ্ট।', gap='মূল শ্লোকটো উপলব্ধ নহয়।'),
+    'or': dict(title='ମୁଦ୍ଗଲ ପୁରାଣ', name='ଓଡ଼ିଆ', chapter='ଅଧ୍ୟାୟ', khanda='ଖଣ୍ଡ', meaning='ଅର୍ଥ', verses='ଶ୍ଲୋକ', home='ଅଧ୍ୟାୟ ସୂଚୀ', uncertain='ମୂଳ ପାଠ କିମ୍ବା କନ୍ନଡ ବ୍ୟାଖ୍ୟାରେ ଏହି ଅଂଶ ଅସ୍ପଷ୍ଟ।', gap='ମୂଳ ଶ୍ଲୋକ ଉପଲବ୍ଧ ନାହିଁ।'),
 }
 SCRIPT = {'sa':'sa-Deva', 'hi':'sa-Deva', 'en':'sa-Latn', 'fr':'sa-Latn',
-          'ta':'sa-Taml', 'te':'sa-Telu', 'ru':'sa-Latn', 'zh':'sa-Latn', 'ar':'sa-Latn'}
+          'ta':'sa-Taml', 'te':'sa-Telu', 'ru':'sa-Latn', 'zh':'sa-Latn', 'ar':'sa-Latn',
+          'ml':'sa-Mlym', 'as':'sa-Beng', 'or':'sa-Orya'}
 MEANING_SCRIPT = {'sa':r'[\u0900-\u097f]', 'hi':r'[\u0900-\u097f]',
                   'en':r'[A-Za-z]', 'fr':r'[A-Za-z]', 'ta':r'[\u0b80-\u0bff]',
-                  'te':r'[\u0c00-\u0c7f]', 'ru':'[\u0400-\u04ff]', 'zh':'[\u3400-\u9fff]', 'ar':'[\u0620-\u064a]'}
+                  'te':r'[\u0c00-\u0c7f]', 'ru':'[\u0400-\u04ff]', 'zh':'[\u3400-\u9fff]', 'ar':'[\u0620-\u064a]',
+                  'ml':r'[\u0d00-\u0d7f]', 'as':r'[\u0980-\u09ff]', 'or':r'[\u0b00-\u0b7f]'}
 # Brahmic Unicode aligns the ordinary Kannada letters, signs and digits with
 # Devanagari. The two legacy verse delimiters are explicit exceptions, not edits
 # to the Kannada source. Fail closed for any unknown Kannada code point.
@@ -136,8 +141,28 @@ def to_tamil(text):
             parts.append(char)
     return ''.join(parts)
 
+# Sanskrit spellings checked against Lipi Lekhika v1.1.0 and round-tripped
+# for every published verse. Unknown letters fail closed on later chapters.
+LOCAL_SOURCE_ALPHABET = 'ंःअआइउऊएकखगघङचछजञटठडणतथदधनपबभमयरलवशषसहऽािीुूृेैोौ्।॥०१२३४५६७८९'
+LOCAL_SCRIPT_MAP = {
+    'ml': dict(zip(LOCAL_SOURCE_ALPHABET, 'ംഃഅആഇഉഊഏകഖഗഘങചഛജഞടഠഡണതഥദധനപബഭമയരലവശഷസഹഽാിീുൂൃേൈോൗ്।॥൦൧൨൩൪൫൬൭൮൯', strict=True)),
+    'as': dict(zip(LOCAL_SOURCE_ALPHABET, 'ংঃঅআইউঊএকখগঘঙচছজঞটঠডণতথদধনপবভমযৰলৱশষসহঽািীুূৃেৈোৌ্।॥০১২৩৪৫৬৭৮৯', strict=True)),
+    'or': dict(zip(LOCAL_SOURCE_ALPHABET, 'ଂଃଅଆଇଉଊଏକଖଗଘଙଚଛଜଞଟଠଡଣତଥଦଧନପବଭମୟରଲଵଶଷସହଽାିୀୁୂୃେୈୋୌ୍।॥୦୧୨୩୪୫୬୭୮୯', strict=True)),
+}
+
+
+def to_local_script(code, text):
+    table = LOCAL_SCRIPT_MAP[code]
+    missing = {c for c in text if '\u0900' <= c <= '\u097f' and c not in table}
+    if missing:
+        raise ValueError(f'Unsupported {code} Sanskrit source characters: '+', '.join(f'U+{ord(c):04X}' for c in sorted(missing)))
+    return ''.join(table.get(c, c) for c in text)
+
+
 def shloka(code, original):
     d=deva(original)
+    if code in LOCAL_SCRIPT_MAP:
+        return to_local_script(code, d)
     return {'sa-Latn':roman, 'sa-Taml':to_tamil, 'sa-Telu':to_telugu}.get(SCRIPT[code],lambda s:s)(d)
 
 

@@ -95,6 +95,16 @@ for roman_edition in ('fr', 'ru', 'zh', 'ar'):
     assert translated.shloka(roman_edition, original) == translated.shloka('en', original)
 assert translated.to_telugu('भगवद्गीता । शिवः ॥१२॥')=='భగవద్గీతా । శివః ॥౧౨॥'
 assert translated.to_tamil('भगवद्गीता दुःख कृष्ण सिंह ॥१२॥')=='ப⁴க³வத்³கீ³தா து³ஃக² க்ரு²ஷ்ண ஸிஂஹ ॥௧௨॥'
+assert translated.shloka('ml', original) == 'ധ്യായേ സ്ഥിരേണ ചിത്തേന ഗണേശം സര്വസിദ്ധിദമ് । ബുദ്ധിപ്രകാശകം പൂര്ണം യോഗിനാം ഹൃദി സംസ്ഥിതമ് ॥൧॥'
+assert translated.shloka('as', original) == 'ধ্যাযে স্থিৰেণ চিত্তেন গণেশং সৰ্ৱসিদ্ধিদম্ । বুদ্ধিপ্ৰকাশকং পূৰ্ণং যোগিনাং হৃদি সংস্থিতম্ ॥১॥'
+assert translated.shloka('or', original) == 'ଧ୍ୟାୟେ ସ୍ଥିରେଣ ଚିତ୍ତେନ ଗଣେଶଂ ସର୍ଵସିଦ୍ଧିଦମ୍ । ବୁଦ୍ଧିପ୍ରକାଶକଂ ପୂର୍ଣଂ ୟୋଗିନାଂ ହୃଦି ସଂସ୍ଥିତମ୍ ॥୧॥'
+for code in ('ml', 'as', 'or'):
+    try:
+        translated.to_local_script(code, 'ॳ')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(f'{code} did not fail closed for an unsupported letter')
 audio_policy=translated.audio_allowlist(Path(__file__).resolve().parents[1]/'redesign/translated-audio.json')
 for ed in extra:
     code=ed['code']

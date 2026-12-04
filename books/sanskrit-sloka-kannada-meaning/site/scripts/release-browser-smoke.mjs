@@ -37,11 +37,11 @@ try {
     assert.ok(info.khandas.length, edition.code);
     const first=JSON.parse(await fs.readFile(path.join(root,info.khandas[0].apiUrl),'utf8')).chapters[0];
     const chapter=JSON.parse(await fs.readFile(path.join(root,first.apiUrl),'utf8'));
-    routes.push({url:first.webUrl,selector:'#'+chapter.verses.find(v=>v.status==='text').anchor,lang:edition.code});
+    routes.push({url:first.webUrl,selector:'#'+chapter.verses.find(v=>v.status==='text').anchor,lang:edition.code,script:chapter.languages.sanskrit[0]});
   }
   for(const width of [320, 390, 1280]){
     await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
-    for(const {url,selector,lang} of routes) {
+    for(const {url,selector,lang,script} of routes) {
       const rtl=lang==='ar'||lang==='ur';
       const r=await page.goto(origin+url,{waitUntil:'load'});
       assert.equal(r?.status(),200,url);
@@ -60,6 +60,10 @@ try {
       assert.equal(info.headings,1,url+' must have one primary heading');
       assert.equal(info.missingLabels,0,url+' unnamed reader controls');
       if(lang) assert.equal(info.lang,lang,url);
+      if (['ml','as','or'].includes(lang)) {
+        assert.equal(info.verseLang,script,url+' local Sanskrit script');
+        assert.equal(info.verseAnchor,selector,url+' verse link target');
+      }
       if(rtl) {
         assert.equal(info.dir,'rtl',url+' RTL document');
         assert.equal(info.verseDir,info.verseLang?.endsWith('-Arab')?'rtl':'ltr',url+' Sanskrit direction must match its script');
