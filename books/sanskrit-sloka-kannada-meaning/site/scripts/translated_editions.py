@@ -35,14 +35,20 @@ CONFIG = {
     'ml': dict(title='മുദ്ഗലപുരാണം', name='മലയാളം', chapter='അധ്യായം', khanda='ഖണ്ഡം', meaning='അർത്ഥം', verses='ശ്ലോകം', home='അധ്യായപ്പട്ടിക', uncertain='മൂലപാഠത്തിലോ കന്നഡ വ്യാഖ്യാനത്തിലോ ഈ ഭാഗം അവ്യക്തമാണ്.', gap='മൂലശ്ലോകം ലഭ്യമല്ല.'),
     'as': dict(title='মুদ্গল পুৰাণ', name='অসমীয়া', chapter='অধ্যায়', khanda='খণ্ড', meaning='অৰ্থ', verses='শ্লোক', home='অধ্যায়ৰ তালিকা', uncertain='মূল পাঠ বা কন্নড় ব্যাখ্যাত এই অংশ অস্পষ্ট।', gap='মূল শ্লোকটো উপলব্ধ নহয়।'),
     'or': dict(title='ମୁଦ୍ଗଲ ପୁରାଣ', name='ଓଡ଼ିଆ', chapter='ଅଧ୍ୟାୟ', khanda='ଖଣ୍ଡ', meaning='ଅର୍ଥ', verses='ଶ୍ଲୋକ', home='ଅଧ୍ୟାୟ ସୂଚୀ', uncertain='ମୂଳ ପାଠ କିମ୍ବା କନ୍ନଡ ବ୍ୟାଖ୍ୟାରେ ଏହି ଅଂଶ ଅସ୍ପଷ୍ଟ।', gap='ମୂଳ ଶ୍ଲୋକ ଉପଲବ୍ଧ ନାହିଁ।'),
+    'es': dict(title='Mudgala Purana', name='Español', chapter='Capítulo', khanda='Khanda', meaning='Significado', verses='Verso', home='Lista de capítulos', uncertain='La lectura del texto original o de su explicación en kannada es incierta.', gap='El verso original no está disponible.'),
+    'de': dict(title='Mudgala-Purana', name='Deutsch', chapter='Kapitel', khanda='Khanda', meaning='Bedeutung', verses='Vers', home='Kapitelliste', uncertain='Die Lesart des Ausgangstextes oder der Kannada-Erklärung ist unsicher.', gap='Der ursprüngliche Vers ist nicht verfügbar.'),
+    'pt': dict(title='Mudgala Purana', name='Português', chapter='Capítulo', khanda='Khanda', meaning='Significado', verses='Verso', home='Lista de capítulos', uncertain='A leitura do texto original ou da explicação em canarês é incerta.', gap='O verso original não está disponível.'),
+    'ja': dict(title='ムドガラ・プラーナ', name='日本語', chapter='章', khanda='カンダ', meaning='意味', verses='詩節', home='章一覧', uncertain='原文またはカンナダ語の解説に、解釈が確定していない箇所があります。', gap='原文の詩節が確認できません。'),
 }
 SCRIPT = {'sa':'sa-Deva', 'hi':'sa-Deva', 'en':'sa-Latn', 'fr':'sa-Latn',
           'ta':'sa-Taml', 'te':'sa-Telu', 'ru':'sa-Latn', 'zh':'sa-Latn', 'ar':'sa-Latn',
-          'ml':'sa-Mlym', 'as':'sa-Beng', 'or':'sa-Orya'}
+          'ml':'sa-Mlym', 'as':'sa-Beng', 'or':'sa-Orya',
+          'es':'sa-Latn', 'de':'sa-Latn', 'pt':'sa-Latn', 'ja':'sa-Latn'}
 MEANING_SCRIPT = {'sa':r'[\u0900-\u097f]', 'hi':r'[\u0900-\u097f]',
                   'en':r'[A-Za-z]', 'fr':r'[A-Za-z]', 'ta':r'[\u0b80-\u0bff]',
                   'te':r'[\u0c00-\u0c7f]', 'ru':'[\u0400-\u04ff]', 'zh':'[\u3400-\u9fff]', 'ar':'[\u0620-\u064a]',
-                  'ml':r'[\u0d00-\u0d7f]', 'as':r'[\u0980-\u09ff]', 'or':r'[\u0b00-\u0b7f]'}
+                  'ml':r'[\u0d00-\u0d7f]', 'as':r'[\u0980-\u09ff]', 'or':r'[\u0b00-\u0b7f]',
+                  'es':r'[A-Za-z]', 'de':r'[A-Za-z]', 'pt':r'[A-Za-z]', 'ja':r'[\u3040-\u30ff\u3400-\u9fff]'}
 # Brahmic Unicode aligns the ordinary Kannada letters, signs and digits with
 # Devanagari. The two legacy verse delimiters are explicit exceptions, not edits
 # to the Kannada source. Fail closed for any unknown Kannada code point.
