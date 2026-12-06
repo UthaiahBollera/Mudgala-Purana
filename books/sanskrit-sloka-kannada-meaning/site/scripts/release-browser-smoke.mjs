@@ -56,6 +56,10 @@ try {
       assert.equal(r?.status(),200,url);
       const info=await page.evaluate(s=>({has:!!document.querySelector(s),lang:document.documentElement.lang,
         viewport:innerWidth,
+        tinyNavLinks:[...document.querySelectorAll('.mast-nav > a')].filter(a=>{
+          const r=a.getBoundingClientRect();
+          return r.width>0 && r.height>0 && (r.width<24||r.height<24);
+        }).map(a=>a.textContent.trim()),
         overflow:document.documentElement.scrollWidth>innerWidth+1,
         clipped:[...document.querySelectorAll('h1,.library-hero,header nav a,header summary,.reader-pickers select')]
           .filter(e=>!(e.closest('details:not([open])')&&!e.matches('summary'))&&e.getClientRects().length)
@@ -73,6 +77,7 @@ try {
       assert.equal(info.viewport,width,url+' viewport widened at '+width);
       assert.equal(info.overflow,false,url+' overflows at '+width);
       assert.deepEqual(info.clipped,[],url+' has clipped content at '+width);
+      assert.deepEqual(info.tinyNavLinks,[],url+' has undersized navigation controls at '+width);
       assert.equal(info.headings,1,url+' must have one primary heading');
       assert.equal(info.missingLabels,0,url+' unnamed reader controls');
       if(lang) assert.equal(info.lang,lang,url);
@@ -115,6 +120,27 @@ try {
   assert.ok((await page.$eval('[data-resume-edition]',el=>el.getAttribute('href'))).endsWith('#'+wanted));
   await page.goto(origin+'/',{waitUntil:'load'});
   assert.ok((await page.$eval('[data-hero-read]',el=>el.getAttribute('href'))).endsWith('#'+wanted));
+  // Regression from a phone screenshot: a deep link into Kannada Chapter 2
+  // should scroll the page, not trap the reader above a large blank region.
+  await page.setViewport({width:390,height:760,isMobile:true,hasTouch:true});
+  const mobileReader=origin+'/kn/mudgala-purana/khanda-1/2/';
+  const firstVerse='kh01-ch002-v001';
+  await page.goto(mobileReader+'#'+firstVerse,{waitUntil:'load'});
+  await page.waitForFunction(id=>{
+    const pane=document.querySelector('#reader-scroll'),bar=document.querySelector('.reader-position');
+    const b=bar.getBoundingClientRect(),v=document.getElementById(id).getBoundingClientRect();
+    return getComputedStyle(pane).overflowY==='visible' && getComputedStyle(bar).position==='sticky' &&
+      b.top>=-2 && b.top<=2 && v.top>=b.bottom-2 && v.top<innerHeight &&
+      b.height<90 && pane.scrollTop===0 && window.scrollY>0 && !!bar.querySelector('.reader-position-verse').textContent;
+  },{timeout:6000},firstVerse);
+  await page.evaluate(()=>window.scrollBy(0,500));
+  await page.waitForFunction(()=>{
+    const bar=document.querySelector('.reader-position').getBoundingClientRect();
+    return Math.abs(bar.top)<2 && window.scrollY>500;
+  });
+  await page.setViewport({width:390,height:620,isMobile:true,hasTouch:true});
+  assert.equal(await page.$eval('#reader-scroll',e=>getComputedStyle(e).overflowY),'visible');
+  assert.ok(await page.$eval('.reader-position',e=>Math.abs(e.getBoundingClientRect().top)<2));
   // A short landscape or zoomed viewport still needs a readable chapter.
   await page.setViewport({width:390,height:250,isMobile:true,hasTouch:true});
   const readerURL=origin+read.url;

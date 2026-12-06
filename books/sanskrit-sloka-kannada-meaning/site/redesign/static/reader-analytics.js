@@ -140,16 +140,21 @@
     document.querySelector('#reader-scroll')?.addEventListener(type,e=>{if(e.isTrusted) lastScrollInput=Date.now();},{passive:true});
   document.addEventListener('visibilitychange',()=>{lastSample=Date.now();});
   if(chapter) setInterval(sample,15000);
-  document.querySelector('#reader-scroll')?.addEventListener('scroll',event=>{
-    if(!optedIn() || !event.isTrusted || !event.currentTarget || Date.now()-lastScrollInput>2000) return;
+  const reader=document.querySelector('#reader-scroll');
+  function progress(event, page){
+    if(!optedIn() || !event.isTrusted || !reader || Date.now()-lastScrollInput>2000) return;
+    if(page !== (getComputedStyle(reader).overflowY==='visible')) return;
     touch();
-    const el=event.currentTarget, extent=el.scrollHeight-el.clientHeight;
+    const rect=reader.getBoundingClientRect();
+    const extent=page?rect.height-innerHeight:reader.scrollHeight-reader.clientHeight;
     if(extent<80) return;
-    const ratio=Math.max(0,el.scrollTop)/extent;
+    const ratio=Math.max(0,page?-rect.top:reader.scrollTop)/extent;
     for(const [point,limit] of [['p25',.25],['p50',.5],['p75',.75],['end',.98]]) {
       if(ratio>=limit && !reached.has(point)) {reached.add(point);action('chapter_progress',point);}
     }
-  },{passive:true});
+  }
+  reader?.addEventListener('scroll',event=>progress(event,false),{passive:true});
+  window.addEventListener('scroll',event=>progress(event,true),{passive:true});
   const clicked = event => {
     if (!event.isTrusted || !optedIn()) return;
     if (event.type==='auxclick' && event.button!==1) return;

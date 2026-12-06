@@ -129,3 +129,6 @@
 .translated-verse{padding:1rem 0;border-top:1px solid var(--line,#d9dcd5);scroll-margin-top:5rem}
 .translated-verse h2{font-size:1rem;margin:.15rem 0 .5rem}
 .translated-original{white-space:pre-line;overflow-wrap:anywhere;font-size:1.15rem;font-weight:600}
+
+/* Short translated labels still need a tappable area on narrow screens. */
+.mast-nav > a:not(.mast-read) {min-inline-size:28px;justify-content:center}

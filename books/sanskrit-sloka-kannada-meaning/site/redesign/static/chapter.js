@@ -8,6 +8,9 @@
   const number=n=>code==='kn'?String(n).replace(/\d/g,d=>'೦೧೨೩೪೫೬೭೮೯'[+d]):String(n);
   const verseLabel=document.body.dataset.verseLabel||'ಶ್ಲೋಕ';
   const sizeLabel=document.body.dataset.sizeLabel||'ಅಕ್ಷರದ ಗಾತ್ರ';
+  const position=document.querySelector('.reader-position');
+  const chapterPosition=position?.querySelector('.reader-position-chapter');
+  const versePosition=position?.querySelector('.reader-position-verse');
   let scale=1,mode='grouped',anchors=[],saveTimer;
   function anchor(){
     const hash=location.hash.slice(1), old=/^v-(\d+)\.(\d+)\.(\d+)$/.exec(hash);
@@ -17,7 +20,10 @@
   const pageScroll=()=>getComputedStyle(pane).overflowY==='visible';
   const scrollPosition=()=>pageScroll()?window.scrollY:pane.scrollTop;
   function setScroll(y){if(pageScroll())window.scrollTo(0,y);else pane.scrollTop=y;}
-  function readingTop(){return pageScroll()?0:pane.getBoundingClientRect().top;}
+  function readingTop(){return pageScroll()?(position?.offsetHeight||0):pane.getBoundingClientRect().top;}
+  function updateStickyOffset(){
+    document.documentElement.style.setProperty('--reader-sticky-offset', (position?.offsetHeight||0)+'px');
+  }
   function align(id,focus=false){
     const x=locate(id);if(!x)return;
     setScroll(scrollPosition()+x.getBoundingClientRect().top-readingTop()-12);
@@ -34,7 +40,11 @@
   }
   function savePosition(){
     const verse=visibleVerse();
-    if(verse)readingEdition.save(code,location.pathname,verse);
+    if(verse){
+      readingEdition.save(code,location.pathname,verse);
+      const n=Number(verse.match(/v(\d+)$/)?.[1]);
+      if(versePosition && n)versePosition.textContent=verseLabel+' '+number(n);
+    }
   }
   function queueSave(){
     if(saveTimer)return;
@@ -94,7 +104,7 @@
     if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     const hash=link.getAttribute('href');
     if(!locate(hash.slice(1)))return;
-    e.preventDefault();history.pushState(null,'',hash);align(hash.slice(1),true);
+    e.preventDefault();history.pushState(null,'',hash);align(hash.slice(1),e.detail===0);
   });
   window.addEventListener('hashchange',()=>align(anchor()));
   modeButtons.forEach(button=>button.addEventListener('click',()=>{
@@ -108,6 +118,12 @@
   document.querySelector('#larger').addEventListener('click',()=>resize(.1));
   readingEdition.remember(code);document.body.classList.remove('no-enhancements');
   render();
+  if(position && chapterPosition){
+    chapterPosition.textContent=content.querySelector('.chapter-title')?.textContent||'';
+    position.hidden=false;
+    updateStickyOffset();
+    if(typeof ResizeObserver==='function')new ResizeObserver(updateStickyOffset).observe(position);
+  }
   pane.addEventListener('scroll',queueSave,{passive:true});
   window.addEventListener('scroll',()=>{if(pageScroll())queueSave();},{passive:true});
   window.addEventListener('pagehide',savePosition);

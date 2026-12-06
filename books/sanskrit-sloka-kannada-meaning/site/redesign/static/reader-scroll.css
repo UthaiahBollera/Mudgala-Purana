@@ -31,10 +31,18 @@
 .reader-pagination{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .chapter-link{max-inline-size:100%;text-align:center;overflow-wrap:anywhere}
 
-/* The first-visit notice can be tall when system text is enlarged. Do not
-   squeeze the chapter into the leftover space while that notice is open. */
-@media(max-width:600px){
- .reader-page:has(>.cookie-banner:not([hidden])){height:auto;min-height:100vh;min-height:100dvh;overflow:visible}
- .reader-page:has(>.cookie-banner:not([hidden])) :is(.reader-shell,.reader-scroller){flex:none}
- .reader-page:has(>.cookie-banner:not([hidden])) .reader-scroller{overflow:visible;scrollbar-gutter:auto}
+/* On phones, the chapter scrolls with the document. Native fragment jumps
+   or browser toolbar resizing must not scroll a fixed-height page shell. */
+.reader-position{display:none}
+@media(max-width:760px){
+ .reader-page{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}
+ .reader-shell,.reader-scroller{flex:none}
+ .reader-scroller{overflow:visible;scrollbar-gutter:auto}
+ .reader-position:not([hidden]){position:sticky;inset-block-start:0;z-index:5;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;
+  margin:0 0 5px;padding:6px 9px;border-block-end:1px solid var(--line);
+  background:var(--surface);color:var(--wine);font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}
+ .reader-position-verse{color:var(--muted)}
+ html:has(.reader-page){scroll-padding-block-start:var(--reader-sticky-offset, 0px)}
+ .reader-page>.analytics-preference{padding-inline:14px}
 }
