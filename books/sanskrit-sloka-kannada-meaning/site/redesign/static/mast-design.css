@@ -132,3 +132,10 @@
 
 /* Short translated labels still need a tappable area on narrow screens. */
 .mast-nav > a:not(.mast-read) {min-inline-size:28px;justify-content:center}
+/* Keep long translated wordmarks inside the mobile heading even when the
+   OS substitutes a wider font. The navigation retains its tap targets. */
+@media(max-width:930px){
+ .masthead .mast-brand{min-inline-size:0}
+ .masthead .mast-brand>span:last-child{min-inline-size:0;white-space:normal;overflow-wrap:anywhere}
+ .mast-nav{flex-shrink:0}
+}
