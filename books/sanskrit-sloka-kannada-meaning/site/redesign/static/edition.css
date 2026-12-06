@@ -14,3 +14,9 @@
 .edition-intro .download-primary {color:white;background:var(--mast-navy)}
 .edition-intro .download-primary:hover {background:#26415c}
 @media(max-width:720px){.edition-hero{grid-template-columns:1fr}}
+
+/* Grid tracks must never use the longest translated title as their
+   minimum width, particularly on devices with fallback script fonts. */
+.edition-hero{grid-template-columns:repeat(2,minmax(0,1fr))}
+.edition-intro,.edition-intro h1{min-inline-size:0;overflow-wrap:anywhere}
+@media(max-width:720px){.edition-hero{grid-template-columns:minmax(0,1fr)}}
