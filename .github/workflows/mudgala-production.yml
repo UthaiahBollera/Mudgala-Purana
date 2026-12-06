@@ -36,7 +36,9 @@ jobs:
       - run: npm ci
       - name: Build and validate the reader, API, and downloads
         run: npm run build
-      - name: Check mobile reading routes in Chrome
+      - name: Check mobile reading routes and every translated chapter in Chrome
+        env:
+          CHECK_ALL_TRANSLATED_CHAPTERS: "1"
         run: node scripts/release-browser-smoke.mjs
 
   live:

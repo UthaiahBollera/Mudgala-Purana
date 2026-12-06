@@ -40,17 +40,37 @@ try {
   const catalog=JSON.parse(await fs.readFile(path.join(root,'api/v1/catalog.json'),'utf8'));
   const routes=['/','/downloads/','/about-the-purana/','/our-mission/','/buy/']
     .map(url=>({url,selector:'main',lang:'en'}));
-  for(const edition of catalog.editions) {
-    const info=JSON.parse(await fs.readFile(path.join(root,edition.apiUrl),'utf8'));
-    assert.ok(info.khandas.length, edition.code);
-    const first=JSON.parse(await fs.readFile(path.join(root,info.khandas[0].apiUrl),'utf8')).chapters[0];
-    const chapter=JSON.parse(await fs.readFile(path.join(root,first.apiUrl),'utf8'));
-    routes.push({url:edition.webUrl,selector:'main',lang:edition.code});
-    routes.push({url:first.webUrl,selector:'#'+chapter.verses.find(v=>v.status==='text').anchor,lang:edition.code,script:chapter.languages.sanskrit[0]});
+  const allTranslations=process.env.CHECK_ALL_TRANSLATED_CHAPTERS==='1';
+  const additionalRoutes=[];
+  const readApi=async url=>JSON.parse(await fs.readFile(path.join(root,url),'utf8'));
+  async function readerProbe(entry, lang) {
+    const chapter=await readApi(entry.apiUrl);
+    const verse=chapter.verses.find(v=>v.status==='text');
+    assert.ok(verse?.anchor,entry.webUrl+' no published verse anchor');
+    return {url:entry.webUrl,selector:'#'+verse.anchor,lang,script:chapter.languages.sanskrit[0]};
   }
+  for(const edition of catalog.editions) {
+    const info=await readApi(edition.apiUrl);
+    assert.ok(info.khandas.length, edition.code);
+    const firstVolume=await readApi(info.khandas[0].apiUrl);
+    const first=firstVolume.chapters[0];
+    routes.push({url:edition.webUrl,selector:'main',lang:edition.code});
+    routes.push(await readerProbe(first,edition.code));
+    if(!allTranslations||edition.code==='kn') continue;
+    for(const khanda of info.khandas) {
+      const vol=khanda===info.khandas[0]?firstVolume:await readApi(khanda.apiUrl);
+      for(const entry of vol.chapters) {
+        if(entry.webUrl===first.webUrl) continue;
+        additionalRoutes.push(await readerProbe(entry,edition.code));
+      }
+    }
+  }
+  const probeUrls=[...routes,...additionalRoutes].map(({url})=>url);
+  assert.equal(new Set(probeUrls).size,probeUrls.length,'duplicate catalog browser route');
   for(const width of [320, 390, 768, 1024, 1280]){
     await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
-    for(const {url,selector,lang,script} of routes) {
+    const probes=width===320?[...routes,...additionalRoutes]:routes;
+    for(const {url,selector,lang,script} of probes) {
       const rtl=lang==='ar'||lang==='ur';
       const r=await page.goto(origin+url,{waitUntil:'load'});
       assert.equal(r?.status(),200,url);
@@ -207,6 +227,7 @@ try {
       assert.equal(b.toString(),magic,name);
     } finally { await f.close(); }
   }
+  if(allTranslations) console.log('Checked '+additionalRoutes.length+' additional translated chapters at 320 CSS px with axe.');
   console.log('Checked '+routes.length+' routes at five widths, automated accessibility, keyboard and consent controls, saved verse, and downloads.');
 } finally {
   await browser?.close();
