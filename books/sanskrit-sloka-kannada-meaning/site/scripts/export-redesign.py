@@ -38,6 +38,7 @@ def write(route, s):
     analytics = not preview and bool(os.getenv('MUDGALA_GA4_API_SECRET')) and '<meta http-equiv="refresh"' not in s
     if analytics:
         kannada = route.startswith('/kn/')
+        panel_lang = 'kn' if kannada else 'en'
         if kannada:
             title, settings, accept, reject, more = 'ಕುಕೀಗಳು', 'ಕುಕೀ ಸೆಟ್ಟಿಂಗ್‌ಗಳು', 'ಸ್ವೀಕರಿಸಿ', 'ತಿರಸ್ಕರಿಸಿ', 'ಹೆಚ್ಚಿನ ಮಾಹಿತಿ'
             intro = 'ಜಾಲತಾಣದ ಬಳಕೆಯನ್ನು ತಿಳಿಯಲು ಐಚ್ಛಿಕ ವಿಶ್ಲೇಷಣಾ ಕುಕೀಗಳನ್ನು ಬಳಸುತ್ತೇವೆ.'
@@ -48,17 +49,19 @@ def write(route, s):
             info = 'If you accept, a random browser ID helps Google Analytics count returning browsers and measure reading, audio, language choices and file-link clicks. Reports use approximate country and broad arrival source. No names, raw IP addresses, search terms, fingerprints or advertising. You can change your choice in Cookie settings.'
         s = s.replace('</head>', f'<link rel="stylesheet" href="{assets}reader-analytics.css"><script defer src="{assets}reader-analytics.js"></script></head>', 1)
         panel = (f'<aside class="analytics-preference" data-analytics-preference="{route}" hidden>'
-                 f'<section id="cookie-banner" role="region" aria-labelledby="cookie-heading" class="cookie-banner" hidden>'
+                 f'<section id="cookie-banner" lang="{panel_lang}" dir="ltr" role="region" aria-labelledby="cookie-heading" class="cookie-banner" hidden>'
                  f'<div class="cookie-copy"><h2 id="cookie-heading" tabindex="-1">{title}</h2><p>{intro}</p>'
                  f'<details><summary>{more}</summary><p>{info}</p></details></div>'
                  f'<div class="cookie-actions"><button type="button" data-cookie-choice="1">{accept}</button>'
                  f'<button type="button" data-cookie-choice="0">{reject}</button></div></section>'
-                 f'<button type="button" class="cookie-settings" data-cookie-settings aria-controls="cookie-banner" aria-expanded="false">{settings}</button></aside>')
+                 f'<button type="button" lang="{panel_lang}" dir="ltr" class="cookie-settings" data-cookie-settings aria-controls="cookie-banner" aria-expanded="false">{settings}</button></aside>')
         s = s.replace('</body>', panel+'</body>', 1)
     match = re.fullmatch(r'/([a-z]{2,3})/mudgala-purana/', route)
     if match:
         s = s.replace('class="button download-primary" href=', f'class="button download-primary" data-resume-edition="{match[1]}" href=', 1)
         s = s.replace('</head>', f'<script defer src="{assets}reading-edition.js"></script></head>', 1)
+    if re.search(r'<a class="skip" href="#main">', s):
+        s = re.sub(r'<main id="main"(?![^>]*\btabindex=)', '<main id="main" tabindex="-1"', s, count=1)
     target.write_text(s.replace('</head>', robots + canonical + '<link rel="icon" type="image/svg+xml" href="/redesign-assets/ganesha-mark.svg"></head>', 1), encoding='utf-8')
 
 mapping = {

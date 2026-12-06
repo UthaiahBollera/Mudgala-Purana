@@ -14,13 +14,17 @@
     return old?'kh'+old[1].padStart(2,'0')+'-ch'+old[2].padStart(3,'0')+'-v'+old[3].padStart(3,'0'):hash;
   }
   function locate(id){const x=document.getElementById(id);return x&&content.contains(x)?x:null;}
+  const pageScroll=()=>getComputedStyle(pane).overflowY==='visible';
+  const scrollPosition=()=>pageScroll()?window.scrollY:pane.scrollTop;
+  function setScroll(y){if(pageScroll())window.scrollTo(0,y);else pane.scrollTop=y;}
+  function readingTop(){return pageScroll()?0:pane.getBoundingClientRect().top;}
   function align(id,focus=false){
     const x=locate(id);if(!x)return;
-    pane.scrollTop+=x.getBoundingClientRect().top-pane.getBoundingClientRect().top-12;
+    setScroll(scrollPosition()+x.getBoundingClientRect().top-readingTop()-12);
     if(focus&&x.hasAttribute('tabindex'))x.focus({preventScroll:true});
   }
   function visibleVerse(){
-    const top=pane.getBoundingClientRect().top+12;
+    const top=readingTop()+12;
     let lo=0,hi=anchors.length;
     while(lo<hi){
       const mid=(lo+hi)>>1;
@@ -41,7 +45,7 @@
     // Retain a linked verse, or the first verse currently in the reading pane.
     let verse=anchor();
     if(!readingEdition.versePattern.test(verse)){
-      const top=pane.getBoundingClientRect().top;
+      const top=readingTop();
       verse=[...content.querySelectorAll('[id]')].find(el=>readingEdition.versePattern.test(el.id)&&el.getBoundingClientRect().bottom>top+10)?.id||'';
     }
     if(verse)url.searchParams.set('verse',verse);return url.href;
@@ -95,9 +99,9 @@
   window.addEventListener('hashchange',()=>align(anchor()));
   modeButtons.forEach(button=>button.addEventListener('click',()=>{
     if(button.dataset.mode===mode)return;
-    const top=pane.scrollTop;mode=button.dataset.mode;
+    const top=scrollPosition();mode=button.dataset.mode;
     for(const x of modeButtons)x.setAttribute('aria-pressed',String(x===button));
-    render();pane.scrollTop=top;align(anchor());status.textContent=button.textContent;
+    render();setScroll(top);align(anchor());status.textContent=button.textContent;
   }));
   function resize(delta){scale=Math.min(1.4,Math.max(.9,Math.round((scale+delta)*100)/100));pane.style.setProperty('--reading-scale',String(scale));status.textContent=sizeLabel+' '+Math.round(scale*100)+'%';}
   document.querySelector('#smaller').addEventListener('click',()=>resize(-.1));
@@ -105,6 +109,7 @@
   readingEdition.remember(code);document.body.classList.remove('no-enhancements');
   render();
   pane.addEventListener('scroll',queueSave,{passive:true});
+  window.addEventListener('scroll',()=>{if(pageScroll())queueSave();},{passive:true});
   window.addEventListener('pagehide',savePosition);
   requestAnimationFrame(()=>{if(anchor())align(anchor());queueSave();});
 })();

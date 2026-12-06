@@ -1,13 +1,8 @@
 .analytics-preference[hidden], .cookie-banner[hidden] { display: none !important; }
 .cookie-banner {
-  position: fixed;
-  z-index: 1000;
-  inset-inline: max(.75rem, env(safe-area-inset-left)) max(.75rem, env(safe-area-inset-right));
-  bottom: calc(.75rem + env(safe-area-inset-bottom));
-  margin-inline: auto;
-  max-inline-size: 47rem;
-  max-block-size: 55vh;
-  overflow: auto;
+  flex: none;
+  inline-size: min(calc(100% - 1.5rem), 47rem);
+  margin: .5rem auto;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -18,7 +13,7 @@
   color: #1c2738;
   border: 1px solid #596275;
   border-radius: .85rem;
-  box-shadow: 0 .35rem 1.4rem #14203633;
+  text-align: start;
   font-size: .9rem;
   line-height: 1.55;
 }
@@ -43,3 +38,6 @@
   .cookie-actions { margin-top: .55rem; }
   .cookie-actions button { flex: 1 1 auto; }
 }
+
+footer.bottom { flex-wrap: wrap; }
+.cookie-settings { max-inline-size: 100%; overflow-wrap: anywhere; }

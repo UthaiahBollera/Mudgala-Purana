@@ -19,3 +19,22 @@
 
 /* Preserve editorial flags without showing their glyphs in the web reader. */
 .reader-content :is(.review-meaning,p.meaning) abbr.reading-uncertain{display:none}
+
+/* Let the document scroll when the browser is zoomed or the device is very short.
+   A collapsed inner scrollport hides reading content from both touch and keyboard. */
+@media(max-height:560px){
+ .reader-page{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}
+ .reader-shell,.reader-scroller{flex:none}
+ .reader-scroller{overflow:visible;scrollbar-gutter:auto}
+}
+.reader-pickers,.reader-actions,.reader-pickers select{min-inline-size:0;max-inline-size:100%}
+.reader-pagination{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.chapter-link{max-inline-size:100%;text-align:center;overflow-wrap:anywhere}
+
+/* The first-visit notice can be tall when system text is enlarged. Do not
+   squeeze the chapter into the leftover space while that notice is open. */
+@media(max-width:600px){
+ .reader-page:has(>.cookie-banner:not([hidden])){height:auto;min-height:100vh;min-height:100dvh;overflow:visible}
+ .reader-page:has(>.cookie-banner:not([hidden])) :is(.reader-shell,.reader-scroller){flex:none}
+ .reader-page:has(>.cookie-banner:not([hidden])) .reader-scroller{overflow:visible;scrollbar-gutter:auto}
+}

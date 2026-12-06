@@ -16,7 +16,8 @@
 .mast-more summary svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
 .mast-more[open] summary {background:var(--panel);text-decoration:none}
 .mast-menu {width:min(100%,285px);right:0;top:calc(100% + 5px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:0 12px 32px #2525271c}
-.mast-menu a {padding:0 11px;border-radius:5px}
+.mast-menu a {padding:0 11px;border-radius:5px;white-space:normal;overflow-wrap:anywhere}
+[dir="rtl"] .mast-menu {right:auto;left:0}
 .mast-menu a:hover,.mast-menu a:focus-visible {background:var(--panel)}
 .reader-page .mast-inner {min-height:64px}
 .reader-page .masthead .mast-brand {letter-spacing:0;font-size:1.18rem}

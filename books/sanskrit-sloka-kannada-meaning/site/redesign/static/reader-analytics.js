@@ -10,6 +10,7 @@
   const settings = panel.querySelector('[data-cookie-settings]');
   const heading = banner?.querySelector('#cookie-heading');
   if (!banner || !settings || !heading) return;
+  document.querySelector('main')?.before(banner);
   const footer = document.querySelector('body > footer, footer.bottom');
   if (footer) footer.append(settings);
   const cookie = '__Host-mp-analytics-v3';
@@ -92,7 +93,7 @@
   }
   settings.addEventListener('click',() => {
     show(banner.hidden);
-    if (!banner.hidden) heading.focus({preventScroll:true});
+    if (!banner.hidden) heading.focus();
   });
   banner.addEventListener('keydown',event => {
     if (event.key==='Escape' && choice()) {show(false);settings.focus();}

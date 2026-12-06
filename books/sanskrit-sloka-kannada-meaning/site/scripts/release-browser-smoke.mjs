@@ -39,7 +39,7 @@ try {
     const chapter=JSON.parse(await fs.readFile(path.join(root,first.apiUrl),'utf8'));
     routes.push({url:first.webUrl,selector:'#'+chapter.verses.find(v=>v.status==='text').anchor,lang:edition.code,script:chapter.languages.sanskrit[0]});
   }
-  for(const width of [320, 390, 1280]){
+  for(const width of [320, 390, 768, 1024, 1280]){
     await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
     for(const {url,selector,lang,script} of routes) {
       const rtl=lang==='ar'||lang==='ur';
@@ -91,6 +91,20 @@ try {
   assert.ok((await page.$eval('[data-resume-edition]',el=>el.getAttribute('href'))).endsWith('#'+wanted));
   await page.goto(origin+'/',{waitUntil:'load'});
   assert.ok((await page.$eval('[data-hero-read]',el=>el.getAttribute('href'))).endsWith('#'+wanted));
+  // A short landscape or zoomed viewport still needs a readable chapter.
+  await page.setViewport({width:390,height:250,isMobile:true,hasTouch:true});
+  const readerURL=origin+read.url;
+  await page.goto(readerURL,{waitUntil:'load'});
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'main');
+  await page.goto(readerURL+'#'+wanted,{waitUntil:'load'});
+  await page.waitForFunction(id=>{
+    const pane=document.querySelector('#reader-scroll'), verse=document.getElementById(id);
+    const top=verse.getBoundingClientRect().top;
+    return getComputedStyle(pane).overflowY==='visible' && pane.clientHeight>250 &&
+      top>=0 && top<innerHeight && window.scrollY>0;
+  },{timeout:5000},wanted);
   // Download checks prove file signatures without copying the whole PDF.
   for(const [name,magic] of [['mudgala-purana-nine-khandas-kannada.pdf','%PDF-'],['mudgala-purana.epub','PK']]){
     const f=await fs.open(path.join(root,'book',name),'r');
@@ -99,7 +113,7 @@ try {
       assert.equal(b.toString(),magic,name);
     } finally { await f.close(); }
   }
-  console.log('Checked '+routes.length+' reading routes at three widths, keyboard controls, saved verse, and download signatures.');
+  console.log('Checked '+routes.length+' reading routes at five widths, keyboard controls, saved verse, and download signatures.');
 } finally {
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));
