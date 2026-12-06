@@ -3,9 +3,12 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import {existsSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import puppeteer from 'puppeteer-core';
 
 const root = path.resolve('out');
+const require=createRequire(import.meta.url);
+const axePath=require.resolve('axe-core/axe.min.js');
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript',
   '.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.woff2':'font/woff2','.mp3':'audio/mpeg'};
 const server = http.createServer(async (req,res) => {
@@ -23,20 +26,26 @@ await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try {
-  const exe=process.env.CHROME_EXECUTABLE || ['/usr/bin/google-chrome','/usr/bin/chromium',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
-  assert.ok(exe,'Chrome is required for the release smoke test');
+  let exe=process.env.CHROME_EXECUTABLE || (process.env.USE_BUNDLED_CHROMIUM==='1'?undefined:['/usr/bin/google-chrome','/usr/bin/chromium',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync));
+  if (!exe) {
+    const {default:chromium}=await import('@sparticuz/chromium');
+    chromium.setGraphicsMode=false;
+    exe=await chromium.executablePath();
+  }
   browser=await puppeteer.launch({executablePath:exe,headless:true,args:['--disable-background-networking',
-    ...(process.env.GITHUB_ACTIONS==='true'?['--no-sandbox']:[])]});
+    '--disable-dev-shm-usage','--no-sandbox']});
   const page=await browser.newPage();
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   const catalog=JSON.parse(await fs.readFile(path.join(root,'api/v1/catalog.json'),'utf8'));
-  const routes=[{url:'/',selector:'main'}];
+  const routes=['/','/downloads/','/about-the-purana/','/our-mission/','/buy/']
+    .map(url=>({url,selector:'main',lang:'en'}));
   for(const edition of catalog.editions) {
     const info=JSON.parse(await fs.readFile(path.join(root,edition.apiUrl),'utf8'));
     assert.ok(info.khandas.length, edition.code);
     const first=JSON.parse(await fs.readFile(path.join(root,info.khandas[0].apiUrl),'utf8')).chapters[0];
     const chapter=JSON.parse(await fs.readFile(path.join(root,first.apiUrl),'utf8'));
+    routes.push({url:edition.webUrl,selector:'main',lang:edition.code});
     routes.push({url:first.webUrl,selector:'#'+chapter.verses.find(v=>v.status==='text').anchor,lang:edition.code,script:chapter.languages.sanskrit[0]});
   }
   for(const width of [320, 390, 768, 1024, 1280]){
@@ -46,7 +55,12 @@ try {
       const r=await page.goto(origin+url,{waitUntil:'load'});
       assert.equal(r?.status(),200,url);
       const info=await page.evaluate(s=>({has:!!document.querySelector(s),lang:document.documentElement.lang,
+        viewport:innerWidth,
         overflow:document.documentElement.scrollWidth>innerWidth+1,
+        clipped:[...document.querySelectorAll('h1,.library-hero,header nav a,header summary,.reader-pickers select')]
+          .filter(e=>!(e.closest('details:not([open])')&&!e.matches('summary'))&&e.getClientRects().length)
+          .map(e=>[e.getBoundingClientRect(),e.textContent.trim().slice(0,40)])
+          .filter(([r])=>r.left< -2||r.right>innerWidth+2).map(([,name])=>name),
         dir:document.documentElement.dir,
         verseDir:document.querySelector(s+' .verse')?.dir,
         verseLang:document.querySelector(s+' .verse')?.lang,
@@ -56,24 +70,34 @@ try {
         missingLabels:[...document.querySelectorAll('.reader-toolbar select,.reader-toolbar button')]
           .filter(e=>!e.getAttribute('aria-label')&&!e.textContent.trim()).length}),selector);
       assert.ok(info.has,url+' verse missing');
+      assert.equal(info.viewport,width,url+' viewport widened at '+width);
       assert.equal(info.overflow,false,url+' overflows at '+width);
+      assert.deepEqual(info.clipped,[],url+' has clipped content at '+width);
       assert.equal(info.headings,1,url+' must have one primary heading');
       assert.equal(info.missingLabels,0,url+' unnamed reader controls');
       if(lang) assert.equal(info.lang,lang,url);
-      if (['ml','as','or','mr','gu'].includes(lang)) {
+      if (script && ['ml','as','or','mr','gu'].includes(lang)) {
         assert.equal(info.verseLang,script,url+' local Sanskrit script');
         assert.equal(info.verseAnchor,selector,url+' verse link target');
       }
-      if(rtl) {
-        assert.equal(info.dir,'rtl',url+' RTL document');
+      if(rtl) assert.equal(info.dir,'rtl',url+' RTL document');
+      if(rtl && script) {
         assert.equal(info.verseDir,info.verseLang?.endsWith('-Arab')?'rtl':'ltr',url+' Sanskrit direction must match its script');
         assert.equal(info.meaningDirection,'rtl',url+' meaning must read RTL');
         assert.equal(info.verseAnchor,selector,url+' verse link target');
       }
+      if (width===320) {
+        await page.addScriptTag({path:axePath});
+        const failures=await page.evaluate(async()=>{
+          const result=await axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});
+          return result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}));
+        });
+        assert.deepEqual(failures,[],url+' automated accessibility checks');
+      }
     }
   }
   // The first tab stop must be the skip link and keyboard must operate zoom.
-  const read=routes.find(x=>x.lang==='hi')||routes.find(x=>x.lang==='kn');
+  const read=routes.find(x=>x.lang==='hi'&&x.script)||routes.find(x=>x.lang==='kn'&&x.script);
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   const wanted='kh01-ch001-v004';
   await page.goto(origin+read.url,{waitUntil:'load'});
@@ -105,6 +129,50 @@ try {
     return getComputedStyle(pane).overflowY==='visible' && pane.clientHeight>250 &&
       top>=0 && top<innerHeight && window.scrollY>0;
   },{timeout:5000},wanted);
+  // Exercise the real production-origin consent script without contacting
+  // production or GA. The network mock only serves our checked build output.
+  const consent=await browser.newPage();
+  await consent.setViewport({width:320,height:650,isMobile:true,hasTouch:true});
+  const publicOrigin='https://mudgalapurana.com';
+  await consent.setRequestInterception(true);
+  const unexpected=[];
+  consent.on('request', async req=>{
+    try {
+      const url=new URL(req.url());
+      if(url.origin!==publicOrigin || req.method()!=='GET') {
+        if(req.method()!=='GET') unexpected.push(url.pathname);
+        return await req.abort();
+      }
+      const res=await fetch(origin+url.pathname);
+      await req.respond({status:res.status,contentType:res.headers.get('content-type'),
+        body:Buffer.from(await res.arrayBuffer())});
+    } catch { await req.abort().catch(()=>{}); }
+  });
+  for(const {url} of [routes[0],routes.find(r=>r.lang==='kn'&&r.script),routes.find(r=>r.lang==='ar'&&r.script)].filter(Boolean)){
+    await consent.goto(publicOrigin+url,{waitUntil:'load'});
+    const requiresConsent=process.env.VERCEL_ENV==='production' && !!process.env.MUDGALA_GA4_API_SECRET;
+    const exists=await consent.$('#cookie-banner');
+    if(!requiresConsent && !exists) continue;
+    assert.ok(exists,url+' production consent markup');
+    const layout=await consent.$eval('#cookie-banner',e=>({parent:e.parentElement.tagName,
+      position:getComputedStyle(e).position,hidden:e.hidden}));
+    if (url==='/') assert.deepEqual(layout,{parent:'BODY',position:'static',hidden:false},url);
+    if (layout.hidden) {
+      await consent.focus('[data-cookie-settings]');
+      await consent.keyboard.press('Enter');
+    }
+    await consent.focus('[data-cookie-choice="0"]');
+    await consent.keyboard.press('Enter');
+    assert.equal(await consent.$eval('#cookie-banner',e=>e.hidden),true,url+' keyboard reject');
+    assert.match(await consent.evaluate(()=>document.cookie),/__Host-mp-analytics-v3=0/);
+    await consent.focus('[data-cookie-settings]');
+    await consent.keyboard.press('Enter');
+    assert.equal(await consent.evaluate(()=>document.activeElement.id),'cookie-heading');
+    await consent.keyboard.press('Escape');
+    assert.equal(await consent.evaluate(()=>document.activeElement.hasAttribute('data-cookie-settings')),true);
+  }
+  assert.deepEqual(unexpected,[],'reject must not emit analytics');
+  await consent.close();
   // Download checks prove file signatures without copying the whole PDF.
   for(const [name,magic] of [['mudgala-purana-nine-khandas-kannada.pdf','%PDF-'],['mudgala-purana.epub','PK']]){
     const f=await fs.open(path.join(root,'book',name),'r');
@@ -113,7 +181,7 @@ try {
       assert.equal(b.toString(),magic,name);
     } finally { await f.close(); }
   }
-  console.log('Checked '+routes.length+' reading routes at five widths, keyboard controls, saved verse, and download signatures.');
+  console.log('Checked '+routes.length+' routes at five widths, automated accessibility, keyboard and consent controls, saved verse, and downloads.');
 } finally {
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));

@@ -2,8 +2,9 @@
 
 - Production source: `main` on `UthaiahBollera/Mudgala-Purana`. The linked Vercel project builds each push and serves successful production deployments at https://mudgalapurana.com.
 - Keep in-progress work on feature or preview branches and open a pull request to `main`. A branch in the same repository has that repository’s visibility; branch names do not make it private. A Vercel preview does not update the production domain.
-- The **Mudgala release quality** GitHub Actions job builds the complete site, checks source fidelity, SEO, API and downloads, and smoke-tests all available editions on mobile Chrome. The **Verify Mudgala production** job confirms the exact pushed SHA and live reader/API after deployment.
-- For an additional pre-release gate, require **Mudgala release quality** in Vercel Deployment Checks. Do not require **Verify Mudgala production** there: that job must wait until the production domain is updated.
+- The **Mudgala release quality** GitHub Actions job builds the site and runs the same browser suite used by Vercel. The **Verify Mudgala production** job checks the exact SHA and public reader/API after deployment.
+- **Production gate:** Vercel runs `npm run build && USE_BUNDLED_CHROMIUM=1 npm run test:release`. If the browser suite fails, Vercel fails the build rather than replacing the live deployment. Tests use the just-built export and cover every published language at phone, tablet and desktop widths, automated accessibility, keyboard navigation, small-height reading, consent, resume links and download signatures. They do not send analytics. The suite uses Chromium; Apple-device and screen-reader validation remain separate.
+- If adding a dashboard Deployment Check, select **Mudgala release quality**, not **Verify Mudgala production**, which waits for the production domain.
 - Deployment uses the existing GitHub integration, not an extra deploy token. Do not store Vercel credentials in Git.
 
 Historical configuration and verification follow for reference.
