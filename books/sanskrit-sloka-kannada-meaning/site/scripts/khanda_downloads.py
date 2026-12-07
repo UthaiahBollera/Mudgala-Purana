@@ -31,6 +31,6 @@ def downloads_page(complete_downloads):
     rows = ''.join(f'<li><h3>Khanda {k}: {escape(name)}</h3>{links(k)}</li>'
                    for k,name in enumerate(NAMES,1))
     return (f'<section id="khanda-downloads" aria-labelledby="khanda-downloads-title">'
-            f'<h2 id="khanda-downloads-title">Download by khanda</h2><ol class="khanda-downloads-list">{rows}</ol></section>'
+            f'<h2 id="khanda-downloads-title">Download by khanda</h2><p>These PDFs and EPUBs are in Kannada.</p><ol class="khanda-downloads-list">{rows}</ol></section>'
             f'<section aria-labelledby="complete-downloads-title"><h2 id="complete-downloads-title">Complete edition</h2>'
             f'{complete_downloads}</section>')

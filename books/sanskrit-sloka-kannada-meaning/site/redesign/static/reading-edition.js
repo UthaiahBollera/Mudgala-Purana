@@ -27,18 +27,27 @@ window.readingEdition=(()=>{
   document.querySelectorAll('a[data-edition][data-edition-page]').forEach(a=>{
     const code=a.dataset.edition;
     if(code!=='kn'&&/^[a-z]{2,3}$/.test(code)&&a.dataset.editionPage==='/'+code+'/mudgala-purana/')
-      editions.set(code,{code,path:a.dataset.editionPage});
+      editions.set(code,{code,path:a.dataset.editionPage,chapters:new Set((a.dataset.publishedChapters||'').split(' '))});
   });
   function choose(code){return editions.get(code)||editions.get(read(key))||null;}
   function remember(code){if(/^[a-z]{2,3}$/.test(code))write(key,code);}
   function chapter(k,c){return book+'khanda-'+k+'/'+c+'/';}
-  function url(edition,context){
-    const k=context?.get('k'),c=context?.get('c');
-    const exact=/^[1-9]$/.test(k||'')&&/^[1-9]\d?$/.test(c||'');
-    const path=edition.code==='kn'&&exact?chapter(k,c):edition.path;
-    const out=new URL(path,document.baseURI),verse=context?.get('verse');
-    if(edition.code==='kn'&&exact&&versePattern.test(verse||''))out.hash=verse;
+  function passage(edition,context){
+    const rawK=context?.get('k'),rawC=context?.get('c');
+    if(!/^[1-9]$/.test(rawK||'')||!/^[1-9]\d?$/.test(rawC||''))return null;
+    const k=Number(rawK),c=Number(rawC);
+    const counts=(document.querySelector('#language-list')?.dataset.khandaCounts||'').split(' ').map(Number);
+    const available=edition.code==='kn'?c<=counts[k-1]:edition.chapters?.has(k+'.'+c);
+    if(!available)return null;
+    const verse=context?.get('verse');
+    const prefix='kh'+String(k).padStart(2,'0')+'-ch'+String(c).padStart(3,'0')+'-';
+    const out=new URL('/'+edition.code+'/mudgala-purana/khanda-'+k+'/'+c+'/',document.baseURI);
+    if(context?.get('listen')==='1')out.searchParams.set('listen','1');
+    if(versePattern.test(verse||'')&&verse.startsWith(prefix))out.hash=verse;
     return out.href;
+  }
+  function url(edition,context){
+    return passage(edition,context)||new URL(edition.path,document.baseURI).href;
   }
   document.querySelectorAll('[data-resume-edition]').forEach(a=>{
     const code=a.dataset.resumeEdition,target=resume(code);
@@ -46,5 +55,5 @@ window.readingEdition=(()=>{
     a.href=target;
     a.textContent=labels[code]||labels.en;
   });
-  return {choose,remember,url,resume,save,versePattern,chapter};
+  return {choose,remember,url,passage,resume,save,versePattern,chapter};
 })();

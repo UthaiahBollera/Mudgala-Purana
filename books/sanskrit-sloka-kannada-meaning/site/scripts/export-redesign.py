@@ -244,6 +244,7 @@ if private.exists():shutil.rmtree(private)
 for path in private.parent.glob('review.*'):
     if path.is_file():path.unlink()
 home=adapt(read('index.html'),'index.html')
+home=home.replace('id="language-list"',f'id="language-list" data-khanda-counts="{" ".join(map(str,counts))}"',1)
 editorial('about.html','/about-the-purana/','/kn/about-the-purana/')
 editorial('mission.html','/our-mission/','/kn/our-mission/')
 editorial('kn/about.html','/kn/about-the-purana/','/about-the-purana/')

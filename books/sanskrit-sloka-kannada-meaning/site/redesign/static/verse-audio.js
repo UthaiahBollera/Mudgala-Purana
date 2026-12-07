@@ -7,7 +7,7 @@
   if (!path || !article) return;
   const player = new Audio();
   player.preload = 'none';
-  let active = null, objectUrl = null;
+  let active = null, activeAnchor = null, objectUrl = null;
   const cached = new Map();
   const cache = window.mudgalaAudioCache;
   const releaseObjectUrl = () => {
@@ -17,11 +17,13 @@
   const announce = document.createElement('div');
   announce.className = 'verse-audio-message';
   announce.setAttribute('role', 'status');
+  function paint(button, playing) {
+    if (!button) return;
+    button.setAttribute('aria-pressed', String(playing));
+    button.textContent = playing ? '⏸' : '▶';
+  }
   const reset = (message = '') => {
-    if (active) {
-      active.setAttribute('aria-pressed', 'false');
-      active.textContent = '▶';
-    }
+    paint(active, false);
     announce.textContent = message;
   };
   player.addEventListener('pause', () => reset());
@@ -29,7 +31,7 @@
   player.addEventListener('error', () => reset(audioError));
   window.addEventListener('pagehide', () => player.pause());
   function mount(verses) {
-    if (active && !article.contains(active)) { player.pause(); reset(); active = null; }
+    if (active && !article.contains(active)) active = null;
     let count = 0;
     for (const verse of verses) {
       const clip = verse.audio;
@@ -42,33 +44,33 @@
       button.type = 'button';
       button.className = 'verse-audio-play';
       button.setAttribute('aria-label', audioLabel.replace('{verse}', String(verse.number)));
-      button.setAttribute('aria-pressed', 'false');
-      button.textContent = '▶';
+      if (activeAnchor === verse.anchor) active = button;
+      paint(button, active === button && !player.paused && !player.ended);
       button.dataset.verseAudio = verse.id;
       button.addEventListener('click', async () => {
-        if (active === button && !player.paused) { metric('paused'); player.pause(); return; }
+        if (activeAnchor === verse.anchor && !player.paused) { metric('paused'); player.pause(); return; }
         metric('requested');
         const blob = cached.get(clip.sha256);
-        if (active !== button || player.error || (blob && !objectUrl && player.ended)) {
+        if (activeAnchor !== verse.anchor || player.error || (blob && !objectUrl && player.ended)) {
           player.pause();
           reset();
           active = button;
+          activeAnchor = verse.anchor;
           releaseObjectUrl();
           if (blob) objectUrl = URL.createObjectURL(blob);
           player.src = objectUrl || url.href;
         }
         try {
           await player.play();
-          if (active === button && !player.paused) {
+          if (activeAnchor === verse.anchor && !player.paused) {
             metric('started');
             if (!blob && cache) void cache.remember(clip).then(data => {
               if (data) cached.set(clip.sha256,data);
             });
-            button.setAttribute('aria-pressed', 'true');
-            button.textContent = '⏸';
+            paint(active, true);
           }
         } catch (error) {
-          if (active === button && error.name !== 'AbortError') { metric('error'); reset(audioError); }
+          if (activeAnchor === verse.anchor && error.name !== 'AbortError') { metric('error'); reset(audioError); }
         }
       });
       target.prepend(button);

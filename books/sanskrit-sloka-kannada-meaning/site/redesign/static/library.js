@@ -1,6 +1,6 @@
 const field=document.querySelector('#find-language');
 const entries=[...document.querySelectorAll('#language-list li')];
-const fold=(s)=>s.normalize('NFC').toLocaleLowerCase().trim();
+const fold=(s)=>s.normalize('NFD').replace(/(\p{Script=Latin})\p{Mark}+/gu,'$1').normalize('NFC').toLocaleLowerCase().trim();
 function render(){
   const q=fold(field.value); let count=0;
   entries.forEach(el=>{const ok=fold(el.dataset.lang).includes(q);el.hidden=!ok;if(ok)count++;});
@@ -14,16 +14,21 @@ render();
 // A language visit from the reader carries its passage back to the edition.
 const context=new URL(location.href).searchParams;
 const chosen=readingEdition.choose(context.get('lang'));
-const fallback=readingEdition.choose('kn');
 const passage=context.has('k')&&context.has('c')?context:null;
 document.querySelectorAll('[data-edition]').forEach(link=>{
   const edition=readingEdition.choose(link.dataset.edition);
   if(!edition || edition.code!==link.dataset.edition)return;
-  link.href=passage?readingEdition.url(edition,passage):new URL(link.dataset.editionPage,document.baseURI).href;
-  link.addEventListener('click',()=>readingEdition.remember(edition.code));
+  const exact=passage&&readingEdition.passage(edition,passage);
+  link.href=exact||new URL(link.dataset.editionPage,document.baseURI).href;
+  const hint=link.querySelector('.lang-state');
+  if(passage&&hint)hint.textContent=exact?'Read this passage':'Chapter not available';
+  if(passage&&!exact&&hint)hint.title='Open the edition to see its available chapters';
+  link.addEventListener('click',()=>{
+    if(passage?.get('listen')!=='1')readingEdition.remember(edition.code);
+  });
 });
 document.querySelectorAll('[data-chapters]').forEach(link=>{
-  if(passage&&(chosen||fallback))link.href=readingEdition.url(chosen||fallback,passage);
+  if(chosen)link.href='/'+chosen.code+'/mudgala-purana/chapters/';
 });
 if(chosen)document.querySelectorAll('.mast-read,[data-hero-read]').forEach(link=>{
   const resume=passage?null:readingEdition.resume(chosen.code);
@@ -40,7 +45,9 @@ if(saved&&place){
   const parts=/\/khanda-(\d+)\/(\d+)\/#kh\d+-ch\d+-[a-z]?v(\d+)$/.exec(saved);
   if(parts){
     const [,khanda,chapter,verse]=parts;
-    place.textContent='Khanda '+khanda+' · Chapter '+chapter+' · Verse '+Number(verse);
+    const language=typeof Intl.DisplayNames==='function'
+      ? new Intl.DisplayNames(['en'],{type:'language'}).of(chosen.code) : chosen.code;
+    place.textContent=language+' · Khanda '+khanda+' · Chapter '+chapter+' · Verse '+Number(verse);
     place.hidden=false;
   }
 }

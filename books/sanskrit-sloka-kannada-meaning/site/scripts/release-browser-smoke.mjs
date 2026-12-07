@@ -200,6 +200,50 @@ try {
   await page.goto(origin+'/',{waitUntil:'load'});
   assert.ok((await page.$eval('[data-hero-read]',el=>el.getAttribute('href'))).endsWith('2/#kh01-ch002-v004'));
 
+  // Exercise both language-switch paths, not just the generated href.
+  const knFirst='/kn/mudgala-purana/khanda-1/1/';
+  const frFirst=french+'1/';
+  await page.goto(origin+knFirst+'#'+wanted,{waitUntil:'load'});
+  await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('#reader-languages')]);
+  await page.type('#find-language','francais');
+  assert.deepEqual(await page.$$eval('#language-list li:not([hidden]) a',links=>links.map(a=>a.dataset.edition)),['fr']);
+  const card='a[data-edition="fr"]';
+  assert.match(await page.$eval(card,el=>el.textContent),/Read this passage/);
+  await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click(card)]);
+  assert.equal(new URL(page.url()).pathname,frFirst);
+  assert.equal(new URL(page.url()).hash,'#'+wanted);
+  await page.goto(origin+'/',{waitUntil:'load'});
+  assert.equal(await page.$eval('a[data-chapters]',a=>a.getAttribute('href')),'/fr/mudgala-purana/chapters/');
+
+  // Listening remains separate from bookmarks after switching editions.
+  await page.goto(origin+knFirst+'?listen=1#'+wanted,{waitUntil:'load'});
+  await page.waitForFunction(id=>document.querySelector('.reader-position-verse')?.textContent.trim().endsWith('೪'),{timeout:5000},wanted);
+  await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.select('#reading-language','fr')]);
+  assert.equal(new URL(page.url()).pathname,frFirst);
+  assert.equal(new URL(page.url()).search,'?listen=1');
+  assert.equal(new URL(page.url()).hash,'#'+wanted);
+  await page.waitForSelector('#'+wanted+' .verse-audio-play');
+  const requested=page.waitForResponse(r=>r.url().includes('/redesign-assets/audio/1-1-4.'));
+  await page.click('#'+wanted+' .verse-audio-play');
+  assert.equal((await requested).ok(),true);
+  await page.waitForSelector('#'+wanted+' .verse-audio-play[aria-pressed="true"]',{timeout:7500});
+  await page.click('[data-mode="individual"]');
+  await page.waitForSelector('#'+wanted+' .verse-audio-play[aria-pressed="true"]',{timeout:5000});
+  await page.click('#'+wanted+' .verse-audio-play');
+  await page.waitForSelector('#'+wanted+' .verse-audio-play[aria-pressed="false"]');
+
+  await page.goto(origin+'/?k=3&c=1&verse=kh03-ch001-v001#languages',{waitUntil:'load'});
+  assert.match(await page.$eval(card,el=>el.textContent),/Chapter not available/);
+  assert.equal(await page.$eval(card,el=>el.pathname),'/fr/mudgala-purana/');
+  assert.equal(await page.$eval(card,el=>el.hash),'');
+  // A known verse deep-link should not jump back after the reader changes layout.
+  await page.setViewport({width:1280,height:840});
+  await page.goto(origin+knFirst+'#'+wanted,{waitUntil:'load'});
+  await page.waitForSelector('#kh01-ch001-v018');
+  await page.$eval('#kh01-ch001-v018',el=>el.scrollIntoView({block:'start'}));
+  await page.waitForFunction(()=>parseInt(document.querySelector('.reader-position-verse')?.textContent.replace(/[^೦-೯]/g,'').replace(/[೦-೯]/g,d=>'೦೧೨೩೪೫೬೭೮೯'.indexOf(d)))>=15);
+  await page.click('[data-mode="individual"]');
+  await page.waitForFunction(()=>parseInt(document.querySelector('.reader-position-verse')?.textContent.replace(/[^೦-೯]/g,'').replace(/[೦-೯]/g,d=>'೦೧೨೩೪೫೬೭೮೯'.indexOf(d)))>=15);
   // Regression from a phone screenshot: a deep link into Kannada Chapter 2
   // should scroll the page, not trap the reader above a large blank region.
   await page.setViewport({width:390,height:760,isMobile:true,hasTouch:true});
@@ -279,6 +323,18 @@ try {
   }
   assert.deepEqual(unexpected,[],'reject must not emit analytics');
   await consent.close();
+  await page.goto(origin+'/downloads/',{waitUntil:'load'});
+  const volumes=await page.$$eval('#khanda-downloads li',items=>items.map(li=>[...li.querySelectorAll('a')].map(a=>[a.getAttribute('href'),a.hasAttribute('download')])));
+  assert.equal(volumes.length,9);
+  for(const [i,files] of volumes.entries()){
+    const stem='/book/mudgala-purana-khanda-'+(i+1)+'-illustrated';
+    assert.deepEqual(files,[[stem+'.pdf',false],[stem+'.pdf',true],[stem+'.epub',true]]);
+    for(const [suffix,magic] of [['.pdf','%PDF-'],['.epub','PK']]){
+      const obj=await fs.open(path.join(root,stem+suffix),'r');
+      try{const bytes=Buffer.alloc(magic.length);await obj.read(bytes,0,bytes.length,0);assert.equal(bytes.toString(),magic,stem);}
+      finally{await obj.close();}
+    }
+  }
   // Download checks prove file signatures without copying the whole PDF.
   for(const [name,magic] of [['mudgala-purana-nine-khandas-kannada.pdf','%PDF-'],['mudgala-purana.epub','PK']]){
     const f=await fs.open(path.join(root,'book',name),'r');

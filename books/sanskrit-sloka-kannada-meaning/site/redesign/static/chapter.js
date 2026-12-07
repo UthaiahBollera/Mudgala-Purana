@@ -20,7 +20,7 @@
   function locate(id){const x=document.getElementById(id);return x&&content.contains(x)?x:null;}
   const pageScroll=()=>getComputedStyle(pane).overflowY==='visible';
   const scrollPosition=()=>pageScroll()?window.scrollY:pane.scrollTop;
-  function setScroll(y){if(pageScroll())window.scrollTo(0,y);else pane.scrollTop=y;}
+  function setScroll(y){(pageScroll()?window:pane).scrollTo({top:y,behavior:"instant"});}
   function readingTop(){return pageScroll()?(position?.offsetHeight||0):pane.getBoundingClientRect().top;}
   function updateStickyOffset(){
     document.documentElement.style.setProperty('--reader-sticky-offset', (position?.offsetHeight||0)+'px');
@@ -32,6 +32,13 @@
   }
   function visibleVerse(){
     const top=readingTop()+12;
+    // Keep an explicitly linked verse while it is near the reading edge.
+    // Font and audio controls can shift it just below that edge after loading.
+    const linked=locate(anchor());
+    if(linked && readingEdition.versePattern.test(linked.id)){
+      const box=linked.getBoundingClientRect();
+      if(box.top<=top+Math.min(100,innerHeight*.2)&&box.bottom>top) return linked.id;
+    }
     let lo=0,hi=anchors.length;
     while(lo<hi){
       const mid=(lo+hi)>>1;
@@ -53,6 +60,7 @@
   }
   function languagePath(){
     const url=new URL('/',location.href);url.hash='languages';url.searchParams.set('k',k);url.searchParams.set('c',c);
+    if(listening)url.searchParams.set('listen','1');
     // Retain a linked verse, or the first verse currently in the reading pane.
     let verse=anchor();
     if(!readingEdition.versePattern.test(verse)){
@@ -96,9 +104,21 @@
     content.replaceChildren(chapter);
     anchors=[...content.querySelectorAll('[id]')].filter(el=>readingEdition.versePattern.test(el.id));
   }
-  K.addEventListener('change',()=>location.assign(K.selectedOptions[0]?.dataset.url||readingEdition.chapter(+K.value,1)));
-  C.addEventListener('change',()=>location.assign(C.selectedOptions[0]?.dataset.url||readingEdition.chapter(k,+C.value)));
-  L.addEventListener('change',()=>{const choice=L.value;const target=L.selectedOptions[0]?.dataset.url;L.value=code;if(choice==='browse')location.assign(languagePath());else if(target&&choice!==code){const verse=visibleVerse()||anchor();location.assign(target+(verse?'#'+verse:''));}else readingEdition.remember(choice);});
+  function goToChapter(path,verse){
+    const target=new URL(path,location.origin);
+    if(listening)target.searchParams.set('listen','1');
+    if(verse)target.hash=verse;
+    location.assign(target);
+  }
+  K.addEventListener('change',()=>goToChapter(K.selectedOptions[0]?.dataset.url||readingEdition.chapter(+K.value,1)));
+  C.addEventListener('change',()=>goToChapter(C.selectedOptions[0]?.dataset.url||readingEdition.chapter(k,+C.value)));
+  L.addEventListener('change',()=>{
+    const choice=L.value,target=L.selectedOptions[0]?.dataset.url;
+    L.value=code;
+    if(choice==='browse')location.assign(languagePath());
+    else if(target&&choice!==code)goToChapter(target,visibleVerse()||anchor());
+    else if(!listening)readingEdition.remember(choice);
+  });
   languageLink.addEventListener('click',()=>{languageLink.href=languagePath();});
   content.addEventListener('click',e=>{
     const link=e.target.closest('a[href^="#"]');
@@ -110,9 +130,9 @@
   window.addEventListener('hashchange',()=>align(anchor()));
   modeButtons.forEach(button=>button.addEventListener('click',()=>{
     if(button.dataset.mode===mode)return;
-    const top=scrollPosition();mode=button.dataset.mode;
+    const top=scrollPosition(),verse=visibleVerse();mode=button.dataset.mode;
     for(const x of modeButtons)x.setAttribute('aria-pressed',String(x===button));
-    render();setScroll(top);align(anchor());status.textContent=button.textContent;
+    render();setScroll(top);if(verse)align(verse);status.textContent=button.textContent;
   }));
   function resize(delta){scale=Math.min(1.4,Math.max(.9,Math.round((scale+delta)*100)/100));pane.style.setProperty('--reading-scale',String(scale));status.textContent=sizeLabel+' '+Math.round(scale*100)+'%';}
   document.querySelector('#smaller').addEventListener('click',()=>resize(-.1));
