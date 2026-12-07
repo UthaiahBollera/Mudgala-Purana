@@ -118,7 +118,7 @@
     if(url.pathname==='/book/mudgala-purana-nine-khandas-kannada.pdf')
       return {format:'pdf',scope:'full',action:a.hasAttribute('download')?'download':'view'};
     if(url.pathname==='/book/mudgala-purana.epub') return {format:'epub',scope:'full',action:'download'};
-    const volume=/^\/book\/mudgala-purana-khanda-([1-9])-kannada\.(pdf|epub)$/.exec(url.pathname);
+    const volume=/^\/book\/mudgala-purana-khanda-([1-9])-illustrated\.(pdf|epub)$/.exec(url.pathname);
     return volume?{format:volume[2],scope:volume[1],action:volume[2]==='epub'||a.hasAttribute('download')?'download':'view'}:null;
   }
   const action=(event,a)=>send(event,{action:a});

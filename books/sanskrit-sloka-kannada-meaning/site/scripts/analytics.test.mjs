@@ -20,9 +20,13 @@ test('only coarse, allowlisted website usage and session fields reach GA4',()=>{
     assert.equal(name,'file_download');
     assert.equal(params.file_extension,format);
     assert.equal(params.mp_file_scope,'9');
-    assert.equal(params.link_url,origin+'/book/mudgala-purana-khanda-9-kannada.'+format);
+    assert.equal(params.link_url,origin+'/book/mudgala-purana-khanda-9-illustrated.'+format);
   }
-  assert.equal(buildPayload({...base,event:'file_download',format:'pdf',scope:'full',action:'view'}).events[0].params.mp_action,'view');
+  for(const [format,action,filename] of [['pdf','view','mudgala-purana-nine-khandas-kannada.pdf'],['epub','download','mudgala-purana.epub']]){
+    const {params}=buildPayload({...base,event:'file_download',format,scope:'full',action}).events[0];
+    assert.deepEqual([params.mp_action,params.mp_file_scope,params.file_name,params.link_url],
+      [action,'full',filename,origin+'/book/'+filename]);
+  }
   for(const [event,actions] of Object.entries({chapter_open:['open'],chapter_progress:['p25','p50','p75','end'],
      audio_playback:['requested','started','paused','finished','error'],reader_control:['font_larger','individual'],
      reader_navigation:['next','verse_jump'],language_use:['list_matches','list_empty']}))

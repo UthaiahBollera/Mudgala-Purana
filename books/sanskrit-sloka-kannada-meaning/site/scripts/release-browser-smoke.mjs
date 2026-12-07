@@ -5,6 +5,7 @@ import path from 'node:path';
 import {existsSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import puppeteer from 'puppeteer-core';
+import {buildPayload} from '../lib/analytics-collection.mjs';
 
 const root = path.resolve('out');
 const require=createRequire(import.meta.url);
@@ -285,10 +286,16 @@ try {
   await consent.setViewport({width:320,height:650,isMobile:true,hasTouch:true});
   const publicOrigin='https://mudgalapurana.com';
   await consent.setRequestInterception(true);
-  const unexpected=[];
+  const unexpected=[], analytics=[];
+  let collecting=false;
   consent.on('request', async req=>{
     try {
       const url=new URL(req.url());
+      if (collecting && url.origin===publicOrigin && url.pathname==='/api/reader-analytics/' && req.method()==='POST') {
+        const data=buildPayload(JSON.parse(await req.fetchPostData()));
+        analytics.push(data?.events[0]??null);
+        return await req.respond({status:204});
+      }
       if(url.origin!==publicOrigin || req.method()!=='GET') {
         if(req.method()!=='GET') unexpected.push(url.pathname);
         return await req.abort();
@@ -320,6 +327,73 @@ try {
     assert.equal(await consent.evaluate(()=>document.activeElement.id),'cookie-heading');
     await consent.keyboard.press('Escape');
     assert.equal(await consent.evaluate(()=>document.activeElement.hasAttribute('data-cookie-settings')),true);
+  }
+  // Click actual generated download controls. Collect strictly within the browser
+  // test; nothing reaches the hosted collector or Google.
+  await consent.evaluateOnNewDocument(()=>{
+    window.analyticsAttempts=0;
+    const fetcher=window.fetch;
+    window.fetch=(...args)=>{
+      if(args[0]==='/api/reader-analytics/') window.analyticsAttempts++;
+      return fetcher(...args);
+    };
+    document.addEventListener('click',e=>{
+      if(e.target.closest?.('main a.download-link[href^="/book/"]')) e.preventDefault();
+    });
+  });
+  await consent.goto(publicOrigin+'/downloads/',{waitUntil:'load'});
+  const downloadConsent=await consent.$('#cookie-banner');
+  const requiresDownloadConsent=process.env.VERCEL_ENV==='production' && !!process.env.MUDGALA_GA4_API_SECRET;
+  if(requiresDownloadConsent) assert.ok(downloadConsent,'missing download consent markup');
+  if(downloadConsent) {
+    const chooseDownloadConsent=async value=>{
+      if(await consent.$eval('#cookie-banner',e=>e.hidden)) await consent.click('[data-cookie-settings]');
+      const button='[data-cookie-choice="'+value+'"]';
+      await consent.waitForSelector(button,{visible:true});
+      await consent.click(button);
+    };
+    assert.equal(await consent.evaluate(()=>window.analyticsAttempts),0,'no page event before opt-in');
+    await chooseDownloadConsent('0');
+    const selectors=['li:nth-child(1) a:nth-of-type(1)','li:nth-child(1) a:nth-of-type(2)','li:nth-child(1) a:nth-of-type(3)'];
+    const clickDownload=sel=>consent.click('#khanda-downloads '+sel);
+    for(const sel of selectors) await clickDownload(sel);
+    assert.equal(await consent.evaluate(()=>window.analyticsAttempts),0,'declined file click emitted analytics');
+    collecting=true;
+    await chooseDownloadConsent('1');
+    const waitEvent=async count=>{
+      for(let i=0;i<100&&analytics.length<count;i++) await new Promise(resolve=>setTimeout(resolve,50));
+      assert.equal(analytics.length,count,'expected exactly one event per action');
+    };
+    await waitEvent(1);
+    assert.equal(analytics[0]?.name,'page_view');
+    let n=1;
+    for(let scope=1;scope<=9;scope++) {
+      for(const [i,[format,action]] of [['pdf','view'],['pdf','download'],['epub','download']].entries()) {
+        const sel='li:nth-child('+scope+') a:nth-of-type('+(i+1)+')';
+        await clickDownload(sel);
+        await waitEvent(++n);
+        const event=analytics.at(-1);
+        const filename='mudgala-purana-khanda-'+scope+'-illustrated.'+format;
+        assert.equal(event?.name,'file_download');
+        const {mp_action,mp_file_scope,file_extension,file_name,link_url}=event.params;
+        assert.deepEqual([mp_action,mp_file_scope,file_extension,file_name,link_url],
+          [action,String(scope),format,filename,publicOrigin+'/book/'+filename]);
+      }
+    }
+    for(const [filename,format,action,selectorSuffix] of [
+      ['mudgala-purana-nine-khandas-kannada.pdf','pdf','view',':not([download])'],
+      ['mudgala-purana-nine-khandas-kannada.pdf','pdf','download','[download]'],
+      ['mudgala-purana.epub','epub','download','']]) {
+      await consent.click('main a.download-link[href="/book/'+filename+'"]'+selectorSuffix);
+      await waitEvent(++n);
+      const {name,params}=analytics.at(-1);
+      assert.deepEqual([name,params.mp_action,params.mp_file_scope,params.file_extension,params.file_name,params.link_url],
+        ['file_download',action,'full',format,filename,publicOrigin+'/book/'+filename]);
+    }
+    await chooseDownloadConsent('0');
+    collecting=false;
+    for(const sel of selectors) await clickDownload(sel);
+    assert.equal(await consent.evaluate(()=>window.analyticsAttempts),31,'revoked file click emitted analytics');
   }
   assert.deepEqual(unexpected,[],'reject must not emit analytics');
   await consent.close();

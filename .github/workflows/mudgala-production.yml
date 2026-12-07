@@ -18,6 +18,10 @@ jobs:
     name: Mudgala release quality
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    # Exercise production consent markup without a real analytics credential.
+    env:
+      VERCEL_ENV: production
+      MUDGALA_GA4_API_SECRET: synthetic-browser-test-only
     defaults:
       run:
         working-directory: books/sanskrit-sloka-kannada-meaning/site

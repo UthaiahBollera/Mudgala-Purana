@@ -48,7 +48,7 @@ export function buildPayload(data, country) {
     if (extras!=='action,format,scope' || !publicFiles.has(data.format) ||
         !['view','download'].includes(data.action) || (data.format==='epub' && data.action!=='download') ||
         (data.scope!=='full' && (typeof data.scope!=='string'||!/^[1-9]$/.test(data.scope)))) return null;
-    const path=data.scope==='full'?publicFiles.get(data.format):`/book/mudgala-purana-khanda-${data.scope}-kannada.${data.format}`;
+    const path=data.scope==='full'?publicFiles.get(data.format):`/book/mudgala-purana-khanda-${data.scope}-illustrated.${data.format}`;
     params={...params,mp_action:data.action,mp_file_scope:data.scope,mp_edition:'kn',file_name:path.split('/').at(-1),file_extension:data.format,link_url:origin+path};
   } else if (data.event==='reading_active') {
     if (extras!=='duration' || !k?.[2] || !Number.isInteger(data.duration) || data.duration<1000 || data.duration>15000) return null;
