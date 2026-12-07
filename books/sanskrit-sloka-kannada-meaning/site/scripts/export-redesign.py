@@ -280,6 +280,11 @@ content_api.build(out, counts, get_chapters, json.loads((site / 'redesign/verse-
 shutil.copyfile(site / 'docs/content-api.openapi.json', out / 'api/v1/openapi.json')
 # Only source-pinned, complete translations receive discovery links.
 localized_editions=translated_editions.load(out,site/'redesign'/'content'/'editions')
+# Offer listening in the selected edition only if that chapter and its shared audio are published.
+audio_editions=translated_editions.audio_allowlist(site/'redesign/translated-audio.json')
+listen_codes=' '.join(code for code,items in localized_editions.items()
+                      if (1,1) in items and '1.1' in audio_editions.get(code,()))
+home=home.replace('data-hero-listen href=', f'data-hero-listen data-audio-editions="{listen_codes}" href=', 1)
 write('/', translated_editions.home_cards(home,localized_editions))
 
 epub_chapters=[]

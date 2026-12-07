@@ -5,6 +5,7 @@
   const k=+document.body.dataset.khanda,c=+document.body.dataset.chapter;
   const modeButtons=[...document.querySelectorAll('[data-mode]')], initial=content.innerHTML;
   const code=document.body.dataset.edition||'kn';
+  const listening=new URLSearchParams(location.search).get('listen')==='1';
   const number=n=>code==='kn'?String(n).replace(/\d/g,d=>'೦೧೨೩೪೫೬೭೮೯'[+d]):String(n);
   const verseLabel=document.body.dataset.verseLabel||'ಶ್ಲೋಕ';
   const sizeLabel=document.body.dataset.sizeLabel||'ಅಕ್ಷರದ ಗಾತ್ರ';
@@ -41,7 +42,7 @@
   function savePosition(){
     const verse=visibleVerse();
     if(verse){
-      readingEdition.save(code,location.pathname,verse);
+      if(!listening)readingEdition.save(code,location.pathname,verse);
       const n=Number(verse.match(/v(\d+)$/)?.[1]);
       if(versePosition && n)versePosition.textContent=verseLabel+' '+number(n);
     }
@@ -116,7 +117,8 @@
   function resize(delta){scale=Math.min(1.4,Math.max(.9,Math.round((scale+delta)*100)/100));pane.style.setProperty('--reading-scale',String(scale));status.textContent=sizeLabel+' '+Math.round(scale*100)+'%';}
   document.querySelector('#smaller').addEventListener('click',()=>resize(-.1));
   document.querySelector('#larger').addEventListener('click',()=>resize(.1));
-  readingEdition.remember(code);document.body.classList.remove('no-enhancements');
+  if(!listening)readingEdition.remember(code);
+  document.body.classList.remove('no-enhancements');
   render();
   if(position && chapterPosition){
     chapterPosition.textContent=content.querySelector('.chapter-title')?.textContent||'';

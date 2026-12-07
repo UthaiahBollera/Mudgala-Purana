@@ -170,6 +170,36 @@ try {
   assert.ok((await page.$eval('[data-resume-edition]',el=>el.getAttribute('href'))).endsWith('#'+wanted));
   await page.goto(origin+'/',{waitUntil:'load'});
   assert.ok((await page.$eval('[data-hero-read]',el=>el.getAttribute('href'))).endsWith('#'+wanted));
+  // A returning reader keeps the exact saved location. The separate audio
+  // link uses the selected language and never silently changes the bookmark.
+  const french='/fr/mudgala-purana/khanda-1/';
+  await page.goto(origin+'/',{waitUntil:'load'});
+  await page.evaluate((french,wanted)=>{
+    localStorage.setItem('mudgala.reading-language','fr');
+    localStorage.setItem('mudgala.reading-position.v1',JSON.stringify({fr:{path:french+'1/',anchor:wanted}}));
+  },french,wanted);
+  await page.reload({waitUntil:'load'});
+  assert.match(await page.$eval('[data-resume-place]',el=>el.textContent),/Chapter 1.*Verse 4/);
+  await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('[data-hero-read]')]);
+  assert.equal(new URL(page.url()).pathname,french+'1/');
+  assert.equal(new URL(page.url()).hash,'#'+wanted);
+  await page.waitForSelector('#'+wanted+' .verse-audio-play');
+  assert.equal(await page.$('#kh01-ch001-v029 .verse-audio-play'),null);
+  await page.goto(origin+'/',{waitUntil:'load'});
+  await page.evaluate(french=>{
+    localStorage.setItem('mudgala.reading-position.v1',JSON.stringify({
+      fr:{path:french+'2/',anchor:'kh01-ch002-v004'}
+    }));
+  },french);
+  await page.reload({waitUntil:'load'});
+  assert.ok((await page.$eval('[data-hero-read]',el=>el.getAttribute('href'))).endsWith('2/#kh01-ch002-v004'));
+  assert.match(await page.$eval('[data-resume-place]',el=>el.textContent),/Chapter 2.*Verse 4/);
+  await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('[data-hero-listen]')]);
+  assert.equal(new URL(page.url()).pathname,french+'1/');
+  await page.waitForSelector('#kh01-ch001-v001 .verse-audio-play');
+  await page.goto(origin+'/',{waitUntil:'load'});
+  assert.ok((await page.$eval('[data-hero-read]',el=>el.getAttribute('href'))).endsWith('2/#kh01-ch002-v004'));
+
   // Regression from a phone screenshot: a deep link into Kannada Chapter 2
   // should scroll the page, not trap the reader above a large blank region.
   await page.setViewport({width:390,height:760,isMobile:true,hasTouch:true});

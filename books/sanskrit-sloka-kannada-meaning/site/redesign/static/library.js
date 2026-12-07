@@ -30,3 +30,20 @@ if(chosen)document.querySelectorAll('.mast-read,[data-hero-read]').forEach(link=
   link.href=resume||readingEdition.url(chosen,passage);
   if(resume&&link.hasAttribute('data-hero-read'))link.textContent='Continue reading';
 });
+
+// Keep Continue Reading attached to the saved place. Listening is a separate
+// route because approved recordings are currently available only in 1.1.
+const saved=chosen&&!passage&&readingEdition.resume(chosen.code);
+const place=document.querySelector('[data-resume-place]');
+const listen=document.querySelector('[data-hero-listen]');
+if(saved&&place){
+  const parts=/\/khanda-(\d+)\/(\d+)\/#kh\d+-ch\d+-[a-z]?v(\d+)$/.exec(saved);
+  if(parts){
+    const [,khanda,chapter,verse]=parts;
+    place.textContent='Khanda '+khanda+' · Chapter '+chapter+' · Verse '+Number(verse);
+    place.hidden=false;
+  }
+}
+if(chosen&&listen&&listen.dataset.audioEditions.split(' ').includes(chosen.code)){
+  listen.href='/'+chosen.code+'/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001';
+}
