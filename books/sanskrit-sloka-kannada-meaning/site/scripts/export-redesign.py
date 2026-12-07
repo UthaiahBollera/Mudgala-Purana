@@ -202,7 +202,7 @@ def make_reader(k,c,text,has_audio=False,code='kn',cfg=None,available=None,alter
     if default:
         assert paragraph.findall(shell)==paragraph.findall(text),(k,c,'paragraph mismatch')
     if plates:
-        painted = watercolor.illustrate(text, plates, assets)
+        painted = watercolor.illustrate(text, plates, assets, code)
         shell = shell.replace(text, painted, 1)
         assert shell.count('class="story-art"') == len(plates), (code,k,c)
         shell = shell.replace('</head>', f'<link rel="stylesheet" href="{assets}watercolor.css"></head>', 1)
@@ -268,7 +268,7 @@ for name,inner in sections:
     title,desc=('Free Downloads','Read or download all nine khandas of the Kannada edition as a PDF or EPUB.') if name=='downloads' else ('Buy a Printed Copy','Check print availability for the Mudgala Purana or print a copy using the free PDF.')
     if name=='downloads':
         desc='Choose a Kannada khanda or download the complete edition.'
-        inner=khanda_downloads.downloads_page(inner)
+        inner=khanda_downloads.downloads_page(inner,illustrated,site/'downloads')
     if name=='buy':inner=inner.replace('href="#languages"','href="/#languages"')+'<p><a href="/downloads/">Get the free print-ready PDF</a></p>'
     write('/'+name+'/',section_over(en,title,desc,inner))
 assert {n for n,_ in sections}=={'buy','downloads'}
@@ -286,7 +286,8 @@ audio_editions=translated_editions.audio_allowlist(site/'redesign/translated-aud
 listen_codes=' '.join(code for code,items in localized_editions.items()
                       if (1,1) in items and '1.1' in audio_editions.get(code,()))
 home=home.replace('data-hero-listen href=', f'data-hero-listen data-audio-editions="{listen_codes}" href=', 1)
-write('/', translated_editions.home_cards(home,localized_editions))
+home=home.replace('data-complete-coverage>Complete',f'data-complete-coverage>Complete · {sum(counts)} chapters',1)
+write('/', translated_editions.home_cards(home,localized_editions,sum(counts)))
 
 epub_chapters=[]
 routes=['/','/about-the-purana/','/our-mission/','/kn/about-the-purana/','/kn/our-mission/','/downloads/','/buy/',book,book+'chapters/',book+'prarambha/']

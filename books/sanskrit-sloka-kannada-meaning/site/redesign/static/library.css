@@ -57,3 +57,11 @@
   .library-hero {grid-template-columns:minmax(0,1fr)}
   .library .library-art img {max-height:240px;object-fit:contain}
 }
+
+.library .lang-state .language-coverage {display:block;white-space:normal;margin:.18rem 0 0;font-weight:500}
+.library .lang-state {flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.library .lang-state [data-language-action] {font-size:inherit}
+.language-unavailable {margin-top:1rem}
+.language-unavailable summary {
+  cursor:pointer;min-height:44px;padding:.65rem 0;font-size:.9rem;color:var(--wine);font-weight:650
+}

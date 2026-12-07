@@ -55,17 +55,21 @@ def load(site):
     return manifest
 
 
-def illustrate(html, plates, assets):
+def illustrate(html, plates, assets, code):
     by_verse = Boundaries(html).ends
     additions = {}
     for p in plates:
         assert p['start'] in by_verse and p['end'] in by_verse, p['file']
         end = by_verse[p['end']]
+        localized = p.get('translations', {}).get(code)
+        language = code if localized else 'kn'
+        alt = localized['alt'] if localized else p['titleKn']
+        caption = localized['caption'] if localized else p['captionKn']
         additions.setdefault(end, []).append(
-            f'<figure class="story-art" lang="kn" dir="ltr" data-after-verse="{p["end"]}">'
+            f'<figure class="story-art" lang="{language}" dir="ltr" data-after-verse="{p["end"]}">'
             f'<img src="{assets}watercolor/{p["file"]}" width="{p["width"]}" height="{p["height"]}" '
-            f'alt="{escape(p["titleKn"], quote=True)}" loading="lazy" decoding="async">'
-            f'<figcaption>{escape(p["captionKn"])}</figcaption></figure>'
+            f'alt="{escape(alt, quote=True)}" loading="lazy" decoding="async">'
+            f'<figcaption>{escape(caption)}</figcaption></figure>'
         )
     for end, markup in sorted(additions.items(), reverse=True):
         html = html[:end] + ''.join(markup) + html[end:]

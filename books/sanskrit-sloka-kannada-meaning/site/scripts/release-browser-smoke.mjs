@@ -335,6 +335,74 @@ try {
       finally{await obj.close();}
     }
   }
+  // Detailed storefront UX acceptance from the live-site review.
+  await page.goto(origin+'/downloads/',{waitUntil:'load'});
+  const downloadFacts=await page.$$eval('.download-volume-meta',nodes=>nodes.map(e=>e.textContent));
+  const printCatalog=JSON.parse(await fs.readFile(path.join('downloads','illustrated-edition.json'),'utf8'));
+  assert.equal(downloadFacts.length,9);
+  const sizeLabel=bytes=>bytes>=1_000_000?(bytes/1_000_000).toFixed(1)+' MB':Math.round(bytes/1000)+' KB';
+  for(const [i,actual] of downloadFacts.entries()){
+    const files=printCatalog.khandaDownloads[String(i+1)];
+    const pdf=await fs.stat(path.join(root,'book',files.pdf.filename));
+    const epub=await fs.stat(path.join(root,'book',files.epub.filename));
+    assert.ok(actual.includes(files.pdf.physicalPages+' pages, '+sizeLabel(pdf.size)));
+    assert.ok(actual.includes('EPUB: '+sizeLabel(epub.size)));
+  }
+  const english='/en/mudgala-purana/khanda-1/1/';
+  for(const width of [320,360,390]){
+    await page.setViewport({width,height:820,isMobile:true,hasTouch:true});
+    await page.goto(origin+'/',{waitUntil:'load'});
+    assert.equal(await page.$eval('#language-unavailable',el=>el.open),false);
+    const counts=await page.$$eval('#language-list a[data-edition]',links=>links.map(a=>a.dataset.edition));
+    assert.equal(counts.length,catalog.editions.length);
+    const search='#find-language';
+    await page.type(search,'English');
+    const enCoverage=await page.$eval('a[data-edition="en"] .language-coverage',e=>e.textContent);
+    const en=catalog.editions.find(e=>e.code==='en');
+    assert.equal(enCoverage,en.chapterCount+' of '+catalog.editions.find(e=>e.code==='kn').chapterCount+' chapters');
+    await page.$eval(search,e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));});
+    await page.type(search,'Bengali');
+    assert.deepEqual(await page.$eval('#language-unavailable',e=>[e.open,e.hidden]),[true,false]);
+    assert.equal(!!(await page.$('#unavailable-language-list li:not([hidden]) a')),false);
+    await page.$eval(search,e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));});
+    assert.equal(await page.$eval('#language-unavailable',e=>e.open),false);
+    if(width===360){
+      await page.evaluate(()=>localStorage.removeItem('mudgala.reading-position.v1'));
+      await page.type(search,'English');
+      await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('a[data-edition="en"]')]);
+      assert.equal(new URL(page.url()).pathname,'/en/mudgala-purana/');
+      await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('[data-resume-edition]')]);
+      assert.equal(new URL(page.url()).pathname,english);
+    }
+    for(const [url,language] of [[english,'en'],[knFirst,'kn']]){
+      await page.goto(origin+url,{waitUntil:'load'});
+      assert.equal(await page.$eval('.story-art figure,.story-art',e=>e.lang),language);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      await page.click('[data-mode="individual"]');
+      assert.equal(await page.$eval('[data-mode="individual"]',e=>e.getAttribute('aria-pressed')),'true');
+      await page.click('#larger');
+      assert.equal(await page.$eval('#reader-scroll',e=>e.style.getPropertyValue('--reading-scale')),'1.1');
+      await page.click('[data-mode="grouped"]');
+      assert.equal(await page.$eval('[data-mode="grouped"]',e=>e.getAttribute('aria-pressed')),'true');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+    }
+  }
+  // Actual playback on a regular reader, then home-to-resume with the same verse and controls.
+  await page.goto(origin+english+'#'+wanted,{waitUntil:'load'});
+  const audioButton='#'+wanted+' .verse-audio-play';
+  await page.waitForSelector(audioButton);
+  await page.click(audioButton);
+  await page.waitForSelector(audioButton+'[aria-pressed="true"]',{timeout:7500});
+  await page.click(audioButton);
+  await page.waitForSelector(audioButton+'[aria-pressed="false"]');
+  await page.goto(origin+'/',{waitUntil:'load'});
+  assert.equal(await page.$eval('[data-hero-read]',el=>el.getAttribute('href')),english+'#'+wanted);
+  await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('[data-hero-read]')]);
+  assert.equal(new URL(page.url()).hash,'#'+wanted);
+  await page.waitForSelector(audioButton);
+  await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.select('#reading-language','kn')]);
+  assert.equal(new URL(page.url()).pathname,knFirst);
+  assert.equal(new URL(page.url()).hash,'#'+wanted);
   // Download checks prove file signatures without copying the whole PDF.
   for(const [name,magic] of [['mudgala-purana-nine-khandas-kannada.pdf','%PDF-'],['mudgala-purana.epub','PK']]){
     const f=await fs.open(path.join(root,'book',name),'r');

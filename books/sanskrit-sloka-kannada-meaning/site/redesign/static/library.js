@@ -1,9 +1,22 @@
 const field=document.querySelector('#find-language');
-const entries=[...document.querySelectorAll('#language-list li')];
+const entries=[...document.querySelectorAll('#language-list li,#unavailable-language-list li')];
+const unpublished=document.querySelector('#language-unavailable');
+let searching=false,unpublishedWasOpen=false;
 const fold=(s)=>s.normalize('NFD').replace(/(\p{Script=Latin})\p{Mark}+/gu,'$1').normalize('NFC').toLocaleLowerCase().trim();
 function render(){
-  const q=fold(field.value); let count=0;
-  entries.forEach(el=>{const ok=fold(el.dataset.lang).includes(q);el.hidden=!ok;if(ok)count++;});
+  const q=fold(field.value); let count=0,unavailable=0;
+  if(q&&!searching)unpublishedWasOpen=!!unpublished?.open;
+  entries.forEach(el=>{
+    const ok=fold(el.dataset.lang).includes(q);
+    el.hidden=!ok;
+    if(ok){count++;if(el.dataset.available==='false')unavailable++;}
+  });
+  if(unpublished){
+    unpublished.hidden=!!q&&!unavailable;
+    if(q)unpublished.open=!!unavailable;
+    else if(searching)unpublished.open=unpublishedWasOpen;
+  }
+  searching=!!q;
   document.querySelector('#result-count').textContent=count+' '+(count===1?'language':'languages');
   document.querySelector('#empty').hidden=count>0;
 }
@@ -20,7 +33,7 @@ document.querySelectorAll('[data-edition]').forEach(link=>{
   if(!edition || edition.code!==link.dataset.edition)return;
   const exact=passage&&readingEdition.passage(edition,passage);
   link.href=exact||new URL(link.dataset.editionPage,document.baseURI).href;
-  const hint=link.querySelector('.lang-state');
+  const hint=link.querySelector('[data-language-action]');
   if(passage&&hint)hint.textContent=exact?'Read this passage':'Chapter not available';
   if(passage&&!exact&&hint)hint.title='Open the edition to see its available chapters';
   link.addEventListener('click',()=>{

@@ -14,9 +14,11 @@
 .story-art figcaption {
   margin-block-start: .5rem;
   color: var(--ink, #211923);
-  font-family: "Tiro Kannada", "Noto Serif Kannada", serif;
   font-size: .95em;
   line-height: 1.6;
   overflow-wrap: anywhere;
   text-align: start;
+}
+.story-art[lang="kn"] figcaption {
+  font-family: "Tiro Kannada", "Noto Serif Kannada", serif;
 }
