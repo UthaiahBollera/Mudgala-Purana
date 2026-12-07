@@ -8,6 +8,7 @@ import content_api
 import translated_editions
 import edition_ui
 import khanda_downloads
+import watercolor
 from khanda_art import image as khanda_image
 
 site = Path(__file__).resolve().parents[1]
@@ -165,6 +166,7 @@ def make_reader(k,c,text,has_audio=False,code='kn',cfg=None,available=None,alter
                  '<script defer src="/redesign-assets/verse-audio-cache.js"></script>'
                  f'<script defer src="/redesign-assets/verse-audio.js" data-api="{audio_api}"{audio_attrs}></script>')
     shell=shell.replace('</head>',head+'</head>',1)
+    plates = art_manifest.get(f'{k}.{c}', ())
     extra='' if default else f' data-edition="{code}" data-verse-label="{edition_ui.label(code,"ಶ್ಲೋಕ")}" data-size-label="{edition_ui.label(code,"ಅಕ್ಷರದ ಗಾತ್ರ")}"'
     shell=shell.replace('class="reader-page"',f'class="reader-page no-enhancements" data-khanda="{k}" data-chapter="{c}"'+extra)
     shell=shell.replace('<a class="mast-brand" href="/">','<a class="mast-brand" href="'+base+'">')
@@ -199,6 +201,11 @@ def make_reader(k,c,text,has_audio=False,code='kn',cfg=None,available=None,alter
     shell=re.sub(r'(<article class="reader-content"[^>]*>).*?(</article>)',lambda m:m[1]+text+m[2],shell,count=1,flags=re.S)
     if default:
         assert paragraph.findall(shell)==paragraph.findall(text),(k,c,'paragraph mismatch')
+    if plates:
+        painted = watercolor.illustrate(text, plates, assets)
+        shell = shell.replace(text, painted, 1)
+        assert shell.count('class="story-art"') == len(plates), (code,k,c)
+        shell = shell.replace('</head>', f'<link rel="stylesheet" href="{assets}watercolor.css"></head>', 1)
     write(route,shell)
     return route
 
@@ -206,6 +213,7 @@ if os.environ.get('MUDGALA_PAGES_PREVIEW')=='1':
     print('GitHub Pages compatibility output unchanged.')
     raise SystemExit(0)
 assert (out/'_next').is_dir(), 'Run the tested Next export before the redesign.'
+art_manifest = watercolor.load(site)
 shutil.copytree(site/'redesign/static',out/'redesign-assets',dirs_exist_ok=True)
 source=site/'downloads'/pdf
 assert hashlib.sha256(source.read_bytes()).hexdigest()=='c6a9807cef0e58ccd3ca49e4fd72cb074980b92963ac290573b43472b804752a'
@@ -279,7 +287,7 @@ routes=['/','/about-the-purana/','/our-mission/','/kn/about-the-purana/','/kn/ou
 for k,n in enumerate(counts,1):
     entries=edition_ui.list_markup((chapter(k,c),f'ಅಧ್ಯಾಯ {kn(c)}') for c in range(1,n+1))
     entries=khanda_downloads.links(k, kannada=True)+entries
-    write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',entries,artwork=khanda_image(site,assets,k)))
+    write(khanda(k),section_over(kn_shell,f'ಖಂಡ {kn(k)}',f'ಮುದ್ಗಲ ಪುರಾಣದ ಖಂಡ {kn(k)}ರ ಎಲ್ಲಾ {kn(n)} ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',entries,artwork=watercolor.opener(k,assets,khanda_image(site,assets,k))))
     routes.append(khanda(k))
     for c in range(1,n+1):
         chapter_data = content_api.load(out,k,c)

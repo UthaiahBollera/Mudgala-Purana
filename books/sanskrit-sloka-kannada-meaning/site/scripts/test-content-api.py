@@ -31,7 +31,8 @@ for n in range(1,10):
     artfile=out / 'redesign-assets/khanda-art' / name
     assert hashlib.sha256(artfile.read_bytes()).hexdigest()==illustrated['illustrations'][name]
     page=(out / f'kn/mudgala-purana/khanda-{n}/index.html').read_text()
-    assert f'khanda-art/{name}' in page and 'class="khanda-art"' in page
+    web_art = f'watercolor/khanda-{n}.webp' if n in (1, 2) else f'khanda-art/{name}'
+    assert web_art in page and 'class="khanda-art"' in page
     for kind in ('pdf','epub'):
         ref=illustrated['khandaDownloads'][str(n)][kind]
         assert hashlib.sha256((out/'book'/ref['filename']).read_bytes()).hexdigest()==ref['sha256']
@@ -58,7 +59,7 @@ for i, entry in enumerate(locations):
     assert not re.search(r'<(?:details|script)\b|data-state=|private appendix|saved for review|ಪರಿಶೀಲನಾ ಟಿಪ್ಪಣಿ', html, re.I)
     page = (out / doc['webUrl'].strip('/') / 'index.html').read_text()
     body = re.sub(r'(<section id="ch\d+">)<h2>[^<]*</h2>', r'\1' + re.search(r'<h1 class="chapter-title">.*?</h1>', page)[0], html, count=1)
-    assert body in page
+    assert body in re.sub(r'<figure class="story-art"[^>]*>.*?</figure>', '', page, flags=re.S)
     assert entry['verseCount'] == sum(v['status']=='text' for v in doc['verses'])
     assert sum('kn' in v['translations'] for v in doc['verses']) == entry['verseCount']
     for v in doc['verses']:
@@ -174,3 +175,22 @@ if os.environ.get('VERCEL_ENV') == 'production' and extra:
             assert dict(re.findall(r'<link rel="alternate" hreflang="([a-z]+)" href="https://mudgalapurana.com([^"]+)">',html)) == group
             assert f'<link rel="canonical" href="https://mudgalapurana.com{page}">' in html
     print(f'PASS: {len(groups)} reciprocal language variant groups.')
+
+# Web-only paintings are attached to the right passage, not added to the API.
+art = json.loads((site/'redesign/content/watercolor.json').read_text())
+for k in edition['khandas']:
+    khanda_doc = json.loads((out/k['apiUrl'].lstrip('/')).read_text())
+    for ch in khanda_doc['chapters']:
+        doc = json.loads((out/ch['apiUrl'].lstrip('/')).read_text())
+        page = (out/ch['webUrl'].lstrip('/')/'index.html').read_text()
+        rows = art.get(ch['id'], [])
+        assert page.count('class="story-art"') == len(rows), ch['id']
+        assert 'class="story-art"' not in doc['readerHtml']
+        for row in rows:
+            src = f"/redesign-assets/watercolor/{row['file']}"
+            assert src in page and (out/src.lstrip('/')).stat().st_size < 110_000
+            assert f'data-after-verse="{row["end"]}"' in page
+            assert 'loading="lazy" decoding="async"' in page
+home = (out/'index.html').read_text()
+assert 'watercolor/ganesha-960.webp' in home
+assert 'watercolor/ganesha-480.webp 480w' in home

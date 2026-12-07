@@ -121,6 +121,28 @@ try {
       }
     }
   }
+  // Art must load without clipping, including on a narrow RTL edition.
+  const artProbes=[
+    ['/', '.library-art img', 1],
+    ['/kn/mudgala-purana/khanda-1/1/', '.story-art img', 2],
+    ['/kn/mudgala-purana/khanda-2/11/', '.story-art img', 2],
+    ['/ar/mudgala-purana/khanda-1/1/', '.story-art img', 2],
+    ['/kn/mudgala-purana/khanda-3/1/', '.story-art img', 0],
+  ];
+  for(const width of [320,768,1280]){
+    await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+    for(const [url,selector,count] of artProbes){
+      assert.equal((await page.goto(origin+url,{waitUntil:'load'}))?.status(),200,url);
+      const details=await page.$$eval(selector,async pictures=>Promise.all(pictures.map(async image=>{
+        image.scrollIntoView({block:'center'});
+        await image.decode();
+        const r=image.getBoundingClientRect();
+        return !!image.alt && image.naturalWidth>0 && r.width>0 && r.left>=-1 && r.right<=innerWidth+1;
+      })));
+      assert.equal(details.length,count,url+' artwork count');
+      assert.ok(details.every(Boolean),url+' artwork should load within viewport');
+    }
+  }
   // The first tab stop must be the skip link and keyboard must operate zoom.
   const read=routes.find(x=>x.lang==='hi'&&x.script)||routes.find(x=>x.lang==='kn'&&x.script);
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});

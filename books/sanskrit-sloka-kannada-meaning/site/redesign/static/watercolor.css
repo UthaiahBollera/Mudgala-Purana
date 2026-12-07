@@ -1,0 +1,22 @@
+.story-art {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 42rem;
+  margin: clamp(1.25rem, 3vw, 2.25rem) auto;
+}
+.story-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: .35rem;
+  background: #f4e9d8;
+}
+.story-art figcaption {
+  margin-block-start: .5rem;
+  color: var(--ink, #211923);
+  font-family: "Tiro Kannada", "Noto Serif Kannada", serif;
+  font-size: .95em;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
