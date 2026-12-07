@@ -133,12 +133,20 @@ try {
     await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
     for(const [url,selector,count] of artProbes){
       assert.equal((await page.goto(origin+url,{waitUntil:'load'}))?.status(),200,url);
-      const details=await page.$$eval(selector,async pictures=>Promise.all(pictures.map(async image=>{
-        image.scrollIntoView({block:'center'});
-        await image.decode();
-        const r=image.getBoundingClientRect();
-        return !!image.alt && image.naturalWidth>0 && r.width>0 && r.left>=-1 && r.right<=innerWidth+1;
-      })));
+      const details=await page.$$eval(selector,async pictures=>{
+        const rows=[];
+        for(const image of pictures){
+          // Trigger each offscreen image in sequence after checking lazy markup
+          // in the static test. A second scroll can cancel the first lazy load.
+          image.loading='eager';
+          image.scrollIntoView({block:'center'});
+          await Promise.race([image.decode(),new Promise((_,reject)=>
+            setTimeout(()=>reject(new Error('Artwork did not load: '+image.src)),10000))]);
+          const r=image.getBoundingClientRect();
+          rows.push(!!image.alt && image.naturalWidth>0 && r.width>0 && r.left>=-1 && r.right<=innerWidth+1);
+        }
+        return rows;
+      });
       assert.equal(details.length,count,url+' artwork count');
       assert.ok(details.every(Boolean),url+' artwork should load within viewport');
     }
