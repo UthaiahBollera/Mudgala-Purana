@@ -153,8 +153,8 @@ def to_tamil(text):
 # for every published verse. Unknown letters fail closed on later chapters.
 LOCAL_SOURCE_ALPHABET = 'ंःअआइउऊएकखगघङचछजञटठडणतथदधनपबभमयरलवशषसहऽािीुूृेैोौ्।॥०१२३४५६७८९'
 LOCAL_SCRIPT_MAP = {
-    'gu': dict(zip(LOCAL_SOURCE_ALPHABET, 'ંઃઅઆઇઉઊએકખગઘઙચછજઞટઠડણતથદધનપબભમયરલવશષસહઽાિીુૂૃેૈોૌ્।॥૦૧૨૩૪૫૬૭૮૯', strict=True)) | {'ई': 'ઈ', 'ऐ': 'ઐ', 'ढ': 'ઢ', 'फ': 'ફ'},
-    'ml': dict(zip(LOCAL_SOURCE_ALPHABET, 'ംഃഅആഇഉഊഏകഖഗഘങചഛജഞടഠഡണതഥദധനപബഭമയരലവശഷസഹഽാിീുൂൃേൈോൗ്।॥൦൧൨൩൪൫൬൭൮൯', strict=True)) | {'ई': 'ഈ', 'ऐ': 'ഐ', 'ढ': 'ഢ', 'फ': 'ഫ'},
+    'gu': dict(zip(LOCAL_SOURCE_ALPHABET, 'ંઃઅઆઇઉઊએકખગઘઙચછજઞટઠડણતથદધનપબભમયરલવશષસહઽાિીુૂૃેૈોૌ્।॥૦૧૨૩૪૫૬૭૮૯', strict=True)) | {'ई': 'ઈ', 'ऐ': 'ઐ', 'ढ': 'ઢ', 'फ': 'ફ', 'ऋ': 'ઋ'},
+    'ml': dict(zip(LOCAL_SOURCE_ALPHABET, 'ംഃഅആഇഉഊഏകഖഗഘങചഛജഞടഠഡണതഥദധനപബഭമയരലവശഷസഹഽാിീുൂൃേൈോൗ്।॥൦൧൨൩൪൫൬൭൮൯', strict=True)) | {'ई': 'ഈ', 'ऐ': 'ഐ', 'ढ': 'ഢ', 'फ': 'ഫ', 'ऋ': 'ഋ'},
     'as': dict(zip(LOCAL_SOURCE_ALPHABET, 'ংঃঅআইউঊএকখগঘঙচছজঞটঠডণতথদধনপবভমযৰলৱশষসহঽািীুূৃেৈোৌ্।॥০১২৩৪৫৬৭৮৯', strict=True)) | {'ई': 'ঈ', 'ऐ': 'ঐ', 'ढ': 'ঢ', 'फ': 'ফ'},
     'or': dict(zip(LOCAL_SOURCE_ALPHABET, 'ଂଃଅଆଇଉଊଏକଖଗଘଙଚଛଜଞଟଠଡଣତଥଦଧନପବଭମୟରଲଵଶଷସହଽାିୀୁୂୃେୈୋୌ୍।॥୦୧୨୩୪୫୬୭୮୯', strict=True)) | {'ई': 'ଈ', 'ऐ': 'ଐ', 'ढ': 'ଢ', 'फ': 'ଫ'},
 }
