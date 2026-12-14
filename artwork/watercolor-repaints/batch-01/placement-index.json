@@ -1,0 +1,124 @@
+{
+  "batch": 1,
+  "edition": "Kannada illustrated edition",
+  "status": "artwork accepted; staged for book placement, not published",
+  "reference_sha256": "d8a1575e16b1e24d17d30b312df6a3706c5f46cbba9b8f04b397b956ff81af30",
+  "placements_use_verse_ids_not_pdf_page_numbers": true,
+  "images": [
+    {
+      "file": "K1-C02-Brahma.png",
+      "sha256": "675eece3c29d4c96e971f3d5f36df580ae5147fa0e8749c17b7b5613f4c6e4e9",
+      "pixels": [
+        1774,
+        887
+      ],
+      "verses": "1.2.33",
+      "scene": "Brahma reproves Daksha",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/2/#kh01-ch002-v033",
+      "replaces_private_proof_page": 22,
+      "khanda": 1,
+      "chapter": 2,
+      "plate_slot": 1,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.2.33",
+        "after_verse": "1.2.33",
+        "after_verse_id": "kh01-ch002-v033",
+        "proof_page_reference_only": 22,
+        "instruction": "Use the existing story-plate slot and place it after the cited passage at the nearest existing page boundary without reflowing scripture. Do not add an extra story plate."
+      }
+    },
+    {
+      "file": "K1-C03-Daksha.png",
+      "sha256": "e6637e35f20680b79da49056d9827127dbda51b7cade43cd38586ad517e432c7",
+      "pixels": [
+        1774,
+        887
+      ],
+      "verses": "1.3.4–5",
+      "scene": "Daksha welcomes Narada",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/3/#kh01-ch003-v004",
+      "replaces_private_proof_page": 26,
+      "khanda": 1,
+      "chapter": 3,
+      "plate_slot": 1,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.3.4",
+        "after_verse": "1.3.5",
+        "after_verse_id": "kh01-ch003-v005",
+        "proof_page_reference_only": 26,
+        "instruction": "Use the existing story-plate slot and place it after the cited passage at the nearest existing page boundary without reflowing scripture. Do not add an extra story plate."
+      }
+    },
+    {
+      "file": "K1-C03-Sati.png",
+      "sha256": "da04f432c9899fbe96959506831d34d21d3649cd1260d867ebab106adeef63d7",
+      "pixels": [
+        1774,
+        887
+      ],
+      "verses": "1.3.40–42",
+      "scene": "Sati asks Shiva to accompany her",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/3/#kh01-ch003-v040",
+      "replaces_private_proof_page": 30,
+      "khanda": 1,
+      "chapter": 3,
+      "plate_slot": 2,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.3.41",
+        "after_verse": "1.3.42",
+        "after_verse_id": "kh01-ch003-v042",
+        "proof_page_reference_only": 30,
+        "instruction": "Use the existing story-plate slot and place it after the cited passage at the nearest existing page boundary without reflowing scripture. Do not add an extra story plate."
+      }
+    },
+    {
+      "file": "K1-C04-Narada.png",
+      "sha256": "ad99bb79db06fb29d5fa9a17f251abe0c1be7fe25ab9d4282069bed73f625e4e",
+      "pixels": [
+        1774,
+        887
+      ],
+      "verses": "1.4.2–4",
+      "scene": "Narada bows to Shiva at Kailasa",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/4/#kh01-ch004-v002",
+      "replaces_private_proof_page": 35,
+      "khanda": 1,
+      "chapter": 4,
+      "plate_slot": 1,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.4.1",
+        "after_verse": "1.4.4",
+        "after_verse_id": "kh01-ch004-v004",
+        "proof_page_reference_only": 35,
+        "instruction": "Use the existing story-plate slot and place it after the cited passage at the nearest existing page boundary without reflowing scripture. Do not add an extra story plate."
+      }
+    },
+    {
+      "file": "K1-C05-Mudgala.png",
+      "sha256": "dfdd895216c671d5fc442161b261a1e59bf91330af8167f4da4170b1dc413a93",
+      "pixels": [
+        1774,
+        887
+      ],
+      "verses": "1.5.3–4",
+      "scene": "Mudgala answers Daksha",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/5/#kh01-ch005-v003",
+      "replaces_private_proof_page": 49,
+      "khanda": 1,
+      "chapter": 5,
+      "plate_slot": 1,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.5.3",
+        "after_verse": "1.5.4",
+        "after_verse_id": "kh01-ch005-v004",
+        "proof_page_reference_only": 49,
+        "instruction": "Use the existing story-plate slot and place it after the cited passage at the nearest existing page boundary without reflowing scripture. Do not add an extra story plate."
+      }
+    }
+  ]
+}
