@@ -1,0 +1,124 @@
+{
+  "batch": 2,
+  "edition": "Kannada illustrated edition",
+  "status": "owner approved; staged for placement",
+  "reference_sha256": "d8a1575e16b1e24d17d30b312df6a3706c5f46cbba9b8f04b397b956ff81af30",
+  "placements_use_verse_ids_not_pdf_page_numbers": true,
+  "images": [
+    {
+      "file": "K1-C01-Mudgala-arrives.png",
+      "sha256": "55b5f8459b006669036f177ee0cf64f8e4ef3bbb2c253973a723ae9fb80f2d71",
+      "pixels": [
+        1754,
+        896
+      ],
+      "khanda": 1,
+      "chapter": 1,
+      "verses": "1.1.54–56",
+      "scene": "Mudgala arrives",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/1/#kh01-ch001-v054",
+      "plate_slot": 2,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.1.54",
+        "previous_embedded_image_sha256": "851bef3c06c566d926f08ee9e36a407a88b50dad8bda98e416352ef11841dbc5",
+        "after_verse": "1.1.56",
+        "after_verse_id": "kh01-ch001-v056",
+        "proof_page_reference_only": 15,
+        "instruction": "Select the old plate by previous_verse_anchor and cross-check slot. Use the existing plate slot near the identified passage without reflowing scripture or adding another plate."
+      }
+    },
+    {
+      "file": "K1-C02-Daksha-arrives.png",
+      "sha256": "d543d8fd4ec41dfd5db419923d4af093a7127223a8933549a3f4a8b6cd95ab33",
+      "pixels": [
+        1755,
+        896
+      ],
+      "khanda": 1,
+      "chapter": 2,
+      "verses": "1.2.25–26",
+      "scene": "Daksha arrives at the assembly",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/2/#kh01-ch002-v025",
+      "plate_slot": 1,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.2.25",
+        "previous_embedded_image_sha256": "a7f6693cb3060129c24d72eb1d5c7ac946c369c29edb8e1edf1b27b574c3fd9c",
+        "after_verse": "1.2.26",
+        "after_verse_id": "kh01-ch002-v026",
+        "proof_page_reference_only": 20,
+        "instruction": "Select the old plate by previous_verse_anchor and cross-check slot. Use the existing plate slot near the identified passage without reflowing scripture or adding another plate."
+      }
+    },
+    {
+      "file": "K1-C04-Daksha-restored.png",
+      "sha256": "110b84c18716afd58f5c2a0252f1e1ab18d65e74e70cebb992a91a8d5d026750",
+      "pixels": [
+        1754,
+        896
+      ],
+      "khanda": 1,
+      "chapter": 4,
+      "verses": "1.4.89–90",
+      "scene": "Daksha rises after being restored",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/4/#kh01-ch004-v089",
+      "plate_slot": 2,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.4.86",
+        "previous_embedded_image_sha256": "44eed8d5d451429d74c0e2913796f2ac1206e468ecbbb5bcb41bbe62b68d7850",
+        "after_verse": "1.4.90",
+        "after_verse_id": "kh01-ch004-v090",
+        "proof_page_reference_only": 44,
+        "instruction": "Select the old plate by previous_verse_anchor and cross-check slot. Use the existing plate slot near the identified passage without reflowing scripture or adding another plate."
+      }
+    },
+    {
+      "file": "K1-C07-Tattvas-worship.png",
+      "sha256": "f51125e285b6aadb3b4a2b39e7144187df35dc3b237b2d5c87e5135b67c03b0e",
+      "pixels": [
+        1774,
+        887
+      ],
+      "khanda": 1,
+      "chapter": 7,
+      "verses": "1.7.37–38",
+      "scene": "Ganapati appears before the tattvas",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/7/#kh01-ch007-v037",
+      "plate_slot": 2,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.7.37",
+        "previous_embedded_image_sha256": "4beb1b00541a70c4a2e56295a4145706f486bff7b06f5ed5fcc25208510a492e",
+        "after_verse": "1.7.38",
+        "after_verse_id": "kh01-ch007-v038",
+        "proof_page_reference_only": 71,
+        "instruction": "Select the old plate by previous_verse_anchor and cross-check slot. Use the existing plate slot near the identified passage without reflowing scripture or adding another plate."
+      }
+    },
+    {
+      "file": "K1-C08-Cosmic-egg.png",
+      "sha256": "f7e74e84df2d13ae081b82d66eb07f7abbbcd53fd6e1d18d017939cfec9a34db",
+      "pixels": [
+        1774,
+        887
+      ],
+      "khanda": 1,
+      "chapter": 8,
+      "verses": "1.8.15–17",
+      "scene": "The cosmic egg takes form",
+      "source": "https://mudgalapurana.com/kn/mudgala-purana/khanda-1/8/#kh01-ch008-v015",
+      "plate_slot": 1,
+      "placement": {
+        "action": "replace_existing_story_plate",
+        "previous_verse_anchor": "1.8.15",
+        "previous_embedded_image_sha256": "f3da659a2410824b5e92b42900d157d8e1613f28af5ff7b7f9e6950f028e47ab",
+        "after_verse": "1.8.17",
+        "after_verse_id": "kh01-ch008-v017",
+        "proof_page_reference_only": 75,
+        "instruction": "Select the old plate by previous_verse_anchor and cross-check slot. Use the existing plate slot near the identified passage without reflowing scripture or adding another plate."
+      }
+    }
+  ]
+}
