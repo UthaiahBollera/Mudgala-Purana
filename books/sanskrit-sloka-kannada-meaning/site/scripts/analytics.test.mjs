@@ -2,18 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildPayload,collect,origin,isPublicPage} from '../lib/analytics-collection.mjs';
 
-const record={event:'page_view',path:'/kn/mudgala-purana/khanda-9/41/',client:'415530017.288042997',source:'search',session:1796233500,device:'pointer',browser:'new'};
+const record={event:'page_view',path:'/kn/mudgala-purana/khanda-9/41/',client:'415530017.288042997',source:'search',session:1796233500,device:'pointer',browser:'new',viewport:'compact'};
 const stubSecret='synthetic-not-a-google-secret';
 const env={VERCEL_ENV:'production',MUDGALA_GA4_API_SECRET:stubSecret};
-const headers={Origin:origin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/json',Cookie:'__Host-mp-analytics-v3=1'};
+const headers={Origin:origin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/json',Cookie:'__Host-mp-analytics-v4=1'};
 const url=origin+'/api/reader-analytics/';
 const req=(body=record,overrides={})=>new Request(url,{method:'POST',headers,body:JSON.stringify(body),...overrides});
 
 test('only coarse, allowlisted website usage and session fields reach GA4',()=>{
-  const {browser,...base}=record;
+  const {browser,viewport,...base}=record;
   assert.deepEqual(buildPayload(record),{client_id:record.client,consent:{ad_user_data:'DENIED',ad_personalization:'DENIED'},
     events:[{name:'page_view',params:{page_location:origin+record.path,mp_arrival_source:'search',
-      session_id:record.session,engagement_time_msec:1,mp_device:'pointer',mp_browser_type:'new',
+      session_id:record.session,engagement_time_msec:1,mp_device:'pointer',mp_browser_type:'new',mp_viewport:'compact',
       mp_edition:'kn',mp_khanda:9}}]});
   for(const format of ['pdf','epub']) {
     const [{name,params}]=buildPayload({...base,event:'file_download',format,scope:'9',action:'download'}).events;
@@ -23,7 +23,7 @@ test('only coarse, allowlisted website usage and session fields reach GA4',()=>{
     assert.equal(params.link_url,origin+'/book/mudgala-purana-khanda-9-illustrated.'+format);
   }
   for(const [format,action,filename] of [['pdf','view','mudgala-purana-nine-khandas-kannada.pdf'],['epub','download','mudgala-purana.epub']]){
-    const {params}=buildPayload({...base,event:'file_download',format,scope:'full',action}).events[0];
+    const {params}=buildPayload({...base,event:action==='view'?'pdf_view':'file_download',format,scope:'full',action}).events[0];
     assert.deepEqual([params.mp_action,params.mp_file_scope,params.file_name,params.link_url],
       [action,'full',filename,origin+'/book/'+filename]);
   }
@@ -51,7 +51,7 @@ test('collect refuses missing consent, wrong host, preview, cross-origin and ove
   const attempts=[
     [req(record,{headers:{...headers,Cookie:''}}),env,403],
     [req(record,{headers:{...headers,Cookie:'__Host-mp-analytics=1'}}),env,403],
-    [req(record,{headers:{...headers,Cookie:'__Host-mp-analytics-v3=0'}}),env,403],
+    [req(record,{headers:{...headers,Cookie:'__Host-mp-analytics-v4=0'}}),env,403],
     [req(record,{headers:{...headers,Cookie:'__Host-mp-analytics-v2=1'}}),env,403],
     [req(record,{headers:{...headers,Origin:'https://elsewhere.invalid','Sec-Fetch-Site':'cross-site'}}),env,403],
     [new Request('https://preview.vercel.app/api/reader-analytics/',{method:'POST',headers,body:JSON.stringify(record)}),env,404],
@@ -80,4 +80,32 @@ test('collector sends only country and category, drops raw metadata and fails cl
   assert.equal(response.status,204); assert.equal(called,1);
   assert.equal((await collect(req(),env,async()=>new Response(null,{status:429}))).status,502);
   assert.equal((await collect(req(),env,async()=>{throw new Error('never echo');})).status,502);
+});
+
+test('published locale vocabulary is supported without forwarding raw metadata',()=>{
+  const {browser,viewport,...base}=record;
+  const editions=['kn','mr','gu','sa','en','hi','fr','ta','te','ru','zh','ar','ml','as','or','es','de','pt','ja'];
+  for(const locale of editions){
+    const path=`/${locale}/mudgala-purana/khanda-1/1/`;
+    const {params}=buildPayload({...record,path}).events[0];
+    assert.equal(params.mp_edition,locale);
+    assert.equal(params.mp_khanda,1);
+    assert.equal(params.mp_viewport,'compact');
+    for (const [event,specific] of [['chapter_open',{action:'open'}],
+      ['audio_playback',{action:'finished'}],['reading_active',{duration:5000}]])
+      assert.equal(buildPayload({...base,path,event,...specific}).events[0].params.mp_edition,locale);
+    assert.equal(buildPayload({...base,event:'language_use',action:'edition_open',language:locale}).events[0].params.mp_edition,locale);
+  }
+  for(const path of ['/api/v1/editions/en.json','/en/mudgala-purana/khanda-1/1/?x=1',
+    '/en/mudgala-purana/khanda-1/1/#verse','/xx/mudgala-purana/khanda-1/1/',
+    '/ja/mudgala-purana/khanda-9/42/','/ja/mudgala-purana/khanda-9/01/'])
+    assert.equal(buildPayload({...record,path}),null,path);
+  for (const extra of [{viewport:390},{deviceModel:'iPhone'},{errorMessage:'raw content'},{stack:'trace'},{ip:'1.2.3.4'}])
+    assert.equal(buildPayload({...record,...extra}),null);
+  for (const [event,metric] of [['page_load_timing','1_to_3s'],['client_error','resource_error']])
+    assert.equal(buildPayload({...base,event,metric}).events[0].params.mp_metric,metric);
+  for (const [event,metric] of [['page_load_timing',1234],['client_error','ReferenceError: private'],['client_error','over_10s']])
+    assert.equal(buildPayload({...base,event,metric}),null);
+  for (const [event,format,action] of [['file_download','pdf','view'],['pdf_view','epub','view'],['pdf_view','pdf','download']])
+    assert.equal(buildPayload({...base,event,format,action,scope:'full'}),null);
 });

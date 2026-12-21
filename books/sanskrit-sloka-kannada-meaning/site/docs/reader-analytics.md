@@ -34,3 +34,24 @@ additional dimensions do not populate historical data retroactively.
 Full-text search, bookmarks or app-only events require those experiences
 to be enabled and are not part of V3 website tracking. Reports only include
 consenting browsers. No synthetic events should be sent to live GA4.
+
+## V4: multilingual, opt-in usage and quality
+
+V4 requires a fresh explicit accept; V1–V3 accepts do not carry forward, and older
+declines remain respected. Declining clears browser/session IDs and stops sending.
+The collector accepts shaped book/khanda/chapter routes for the published locale
+vocabulary, derives the edition from the route, and rejects query strings and
+fragments. It does not claim a shaped URL is currently published; only generated
+canonical pages mount the consent and analytics script. Preview stays inert.
+
+Report PDF preview clicks under `pdf_view`; report PDF/EPUB download clicks under
+`file_download`. Historical V3 download events still mixed the two and can only
+be split where the action field was already reportable. No claim of file completion.
+
+Page views include `mp_viewport` (compact, medium, wide), not exact dimensions and
+not hardware category. `page_load_timing` and `client_error` carry only the
+allowlisted `mp_metric` bucket. At most one load event and one of each error kind
+are sent per page after opt-in. No error messages, URLs, stacks, exact timings or
+screen dimensions are sent. Use the event names immediately; register event-scoped
+dimensions for `mp_viewport` and `mp_metric` separately for reporting after launch.
+No historical backfill. Test against the loopback sink, not production GA4.

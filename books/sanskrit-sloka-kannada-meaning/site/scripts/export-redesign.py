@@ -42,12 +42,12 @@ def write(route, s):
         panel_lang = 'kn' if kannada else 'en'
         if kannada:
             title, settings, accept, reject, more = 'ಕುಕೀಗಳು', 'ಕುಕೀ ಸೆಟ್ಟಿಂಗ್‌ಗಳು', 'ಸ್ವೀಕರಿಸಿ', 'ತಿರಸ್ಕರಿಸಿ', 'ಹೆಚ್ಚಿನ ಮಾಹಿತಿ'
-            intro = 'ಜಾಲತಾಣದ ಬಳಕೆಯನ್ನು ತಿಳಿಯಲು ಐಚ್ಛಿಕ ವಿಶ್ಲೇಷಣಾ ಕುಕೀಗಳನ್ನು ಬಳಸುತ್ತೇವೆ.'
-            info = 'ನೀವು ಒಪ್ಪಿದರೆ, Google Analytics ಪುಟ ವೀಕ್ಷಣೆ, ಓದುವಿಕೆ, ಧ್ವನಿ ಬಳಕೆ, ಭಾಷೆಯ ಆಯ್ಕೆ ಮತ್ತು ಡೌನ್‌ಲೋಡ್ ಕೊಂಡಿಗಳ ಬಳಕೆಯನ್ನು ಅಳೆಯುತ್ತದೆ. ಮತ್ತೆ ಬರುವ ಬ್ರೌಸರ್‌ಗಳನ್ನು ಎಣಿಸಲು ಯಾದೃಚ್ಛಿಕ ಗುರುತನ್ನು ಬಳಸುತ್ತೇವೆ. ಅಂದಾಜು ದೇಶ ಮತ್ತು ಭೇಟಿಯ ಮೂಲದ ವರ್ಗವನ್ನು ಮಾತ್ರ ಕಳುಹಿಸುತ್ತೇವೆ. ಹೆಸರು, IP ವಿಳಾಸ, ಹುಡುಕಾಟದ ಪದ ಅಥವಾ ಸಾಧನದ ಬೆರಳಚ್ಚನ್ನು ಕಳುಹಿಸುವುದಿಲ್ಲ. ಜಾಹೀರಾತಿಗಾಗಿ ಬಳಸುವುದಿಲ್ಲ. ಕುಕೀ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಆಯ್ಕೆಯನ್ನು ಬದಲಾಯಿಸಬಹುದು.'
+            intro = 'ಐಚ್ಛಿಕ Google Analytics ಪುಟ ಮತ್ತು ಅಧ್ಯಾಯಗಳ ಬಳಕೆ, ಧ್ವನಿ, ಕಡತದ ಕೊಂಡಿಗಳ ಬಳಕೆ, ಪರದೆಯ ಅಗಲದ ವರ್ಗ, ಪುಟ ತೆರೆಯುವ ಸಮಯದ ವರ್ಗ ಮತ್ತು ದೋಷದ ಪ್ರಕಾರವನ್ನು ಅಳೆಯುತ್ತದೆ. ತಿರಸ್ಕರಿಸಿದರೂ ಓದಲು ಯಾವುದೇ ಅಡ್ಡಿಯಿಲ್ಲ.'
+            info = 'ನೀವು ಒಪ್ಪಿದರೆ, Google Analytics ಪುಟ ವೀಕ್ಷಣೆ, ಎಲ್ಲ ಭಾಷೆಗಳ ಅಧ್ಯಾಯಗಳ ಬಳಕೆ, ಓದುವಿಕೆ, ಧ್ವನಿ ಬಳಕೆ, ಭಾಷೆಯ ಆಯ್ಕೆ, PDF ವೀಕ್ಷಣೆ ಮತ್ತು ಡೌನ್‌ಲೋಡ್ ಕೊಂಡಿಗಳ ಬಳಕೆಯನ್ನು ಅಳೆಯುತ್ತದೆ. ಪರದೆಯ ಅಗಲದ ವರ್ಗ, ಪುಟ ತೆರೆಯುವ ಸಮಯದ ವರ್ಗ ಮತ್ತು ದೋಷದ ಪ್ರಕಾರವನ್ನೂ ಅಳೆಯುತ್ತದೆ. ಮತ್ತೆ ಬರುವ ಬ್ರೌಸರ್‌ಗಳನ್ನು ಎಣಿಸಲು ಯಾದೃಚ್ಛಿಕ ಗುರುತನ್ನು ಬಳಸುತ್ತೇವೆ. ಅಂದಾಜು ದೇಶ ಮತ್ತು ಭೇಟಿಯ ಮೂಲದ ವರ್ಗವನ್ನು ಮಾತ್ರ ಕಳುಹಿಸುತ್ತೇವೆ. ಹೆಸರು, IP ವಿಳಾಸ, ಹುಡುಕಾಟದ ಪದ ಅಥವಾ ಸಾಧನದ ಬೆರಳಚ್ಚನ್ನು ಕಳುಹಿಸುವುದಿಲ್ಲ. ಜಾಹೀರಾತಿಗಾಗಿ ಬಳಸುವುದಿಲ್ಲ. ಕುಕೀ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಆಯ್ಕೆಯನ್ನು ಬದಲಾಯಿಸಬಹುದು.'
         else:
             title, settings, accept, reject, more = 'Cookies', 'Cookie settings', 'Accept', 'Reject', 'Cookie details'
-            intro = 'We use optional analytics cookies to understand how the site is used.'
-            info = 'If you accept, a random browser ID helps Google Analytics count returning browsers and measure reading, audio, language choices and file-link clicks. Reports use approximate country and broad arrival source. No names, raw IP addresses, search terms, fingerprints or advertising. You can change your choice in Cookie settings.'
+            intro = 'Optional Google Analytics measures page and chapter use, audio, file-link clicks, and broad screen-size, page-speed and error categories. Reading works the same if you reject.'
+            info = 'If you accept, a random browser ID helps Google Analytics count returning browsers and measure chapter usage across all published languages, reading, audio, language choices, PDF previews and download clicks. Reports also use broad screen-width, page-load and error categories. Reports use approximate country and broad arrival source. No names, raw IP addresses, search terms, fingerprints or advertising. You can change your choice in Cookie settings.'
         s = s.replace('</head>', f'<link rel="stylesheet" href="{assets}reader-analytics.css"><script defer src="{assets}reader-analytics.js"></script></head>', 1)
         panel = (f'<aside class="analytics-preference" data-analytics-preference="{route}" hidden>'
                  f'<section id="cookie-banner" lang="{panel_lang}" dir="ltr" role="region" aria-labelledby="cookie-heading" class="cookie-banner" hidden>'

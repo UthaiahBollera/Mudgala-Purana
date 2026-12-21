@@ -8,9 +8,9 @@ import puppeteer from 'puppeteer-core';
 import {collect,origin} from '../lib/analytics-collection.mjs';
 
 const code=await readFile(new URL('../redesign/static/reader-analytics.js',import.meta.url),'utf8');
-const seen=[],network=[];
+const seen=[],network=[],quality=[];
 const path='/downloads/';
-const chapterPath='/kn/mudgala-purana/khanda-1/1/';
+const chapterPath='/en/mudgala-purana/khanda-1/1/';
 const css=await readFile(new URL('../redesign/static/reader-analytics.css',import.meta.url),'utf8');
 const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style>
   <main id="main"><h1>Downloads</h1></main><footer></footer><aside data-analytics-preference="${path}" hidden>
@@ -32,9 +32,11 @@ const server=createServer({key:await readFile(key),cert:await readFile(cert)},as
     const chunks=[];
     for await (const chunk of req)chunks.push(chunk);
     const body=Buffer.concat(chunks);
-    network.push({headers:req.headers,body:JSON.parse(body)});
+    const decoded=JSON.parse(body);
+    const metric=['page_load_timing','client_error'].includes(decoded.event);
+    if(!metric) network.push({headers:req.headers,body:decoded});
     const response=await collect(new Request(url,{method:req.method,headers:{...req.headers,'x-vercel-ip-country':'IN','x-vercel-ip-city':'hidden'},body}),{VERCEL_ENV:'production',MUDGALA_GA4_API_SECRET:'synthetic-test-only'},async(u,init)=>{
-      seen.push(JSON.parse(init.body));
+      (metric?quality:seen).push(JSON.parse(init.body));
       return new Response(null,{status:204});
     });
     res.writeHead(response.status);return res.end();
@@ -54,11 +56,11 @@ let client;
 try {
   client=await puppeteer.launch({executablePath:process.env.CHROME_BIN||
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,protocolTimeout:8000,acceptInsecureCerts:true,
-    args:['--disable-background-networking','--no-proxy-server',`--host-resolver-rules=MAP mudgalapurana.com 127.0.0.1:${port}, MAP preview.vercel.app 127.0.0.1:${port}, MAP * ~NOTFOUND`]});
+    args:[...(process.env.CI==='1'?['--no-sandbox']:[]),'--disable-background-networking','--no-proxy-server',`--host-resolver-rules=MAP mudgalapurana.com 127.0.0.1:${port}, MAP preview.vercel.app 127.0.0.1:${port}, MAP * ~NOTFOUND`]});
     const page=await client.newPage();
   page.setDefaultTimeout(6000);
-  await page.evaluateOnNewDocument(()=>{window.replies=[];const fetcher=window.fetch;window.fetch=async(...args)=>{const r=await fetcher(...args);window.replies.push(r.status);return r;};});
-  await page.setCookie({name:'__Host-mp-analytics-v2',value:'1',url:origin+'/',secure:true,sameSite:'Strict'});
+  await page.evaluateOnNewDocument(()=>{window.replies=[];window.errorPosts=0;const fetcher=window.fetch;window.fetch=async(...args)=>{const r=await fetcher(...args);if(JSON.parse(args[1].body).event==='client_error'&&r.status===204)window.errorPosts++;if(!['page_load_timing','client_error'].includes(JSON.parse(args[1].body).event))window.replies.push(r.status);return r;};});
+  await page.setCookie({name:'__Host-mp-analytics-v3',value:'1',url:origin+'/',secure:true,sameSite:'Strict'});
   await page.goto(origin+path+'?search=must-not-leave#private-token',{waitUntil:'domcontentloaded',timeout:8000});
   await page.waitForSelector('#cookie-banner',{visible:true});
   assert.equal(network.length,0);
@@ -75,6 +77,7 @@ try {
   assert.equal(network.length,0);
   assert.equal(await page.evaluate(()=>localStorage.length),0);
   assert.equal(await page.$eval('#cookie-banner',b=>b.getBoundingClientRect().right<=innerWidth),true);
+  assert.equal(quality.length,0);
   const settings='[data-cookie-settings]', accept='[data-cookie-choice="1"]', reject='[data-cookie-choice="0"]';
   await page.click(reject);
   await page.waitForSelector('#cookie-banner',{hidden:true});
@@ -91,7 +94,7 @@ try {
   assert.deepEqual(await page.evaluate(()=>window.replies),[204],JSON.stringify(network));
   await page.click('#pdf');   await page.click('#epub');   await page.waitForFunction(()=>window.replies.length===3,{timeout:4000});
   assert.deepEqual(await page.evaluate(()=>window.replies),[204,204,204]);
-  assert.deepEqual(seen.map(p=>p.events[0].name),['page_view','file_download','file_download']);
+  assert.deepEqual(seen.map(p=>p.events[0].name),['page_view','pdf_view','file_download']);
   assert.deepEqual(seen.slice(1).map(p=>p.events[0].params.file_extension),['pdf','epub']);
   assert.deepEqual(seen.slice(1).map(p=>p.events[0].params.mp_action),['view','download']);
   const firstId=seen[0].client_id;
@@ -111,6 +114,9 @@ try {
   await page.click(settings);
   await page.click(reject);
   await page.click('#pdf');
+  const beforeDeclinedError=quality.length;
+  await page.evaluate(()=>window.dispatchEvent(new ErrorEvent('error',{message:'must not send'})));
+  assert.equal(quality.length,beforeDeclinedError);
   assert.equal(await page.evaluate(()=>localStorage.length),0);
   await page.reload();
   assert.equal(await page.$eval('#cookie-banner',b=>b.hidden),true);
@@ -132,6 +138,13 @@ try {
   await page.goto(origin+chapterPath);
   await page.waitForFunction(()=>window.replies.length===2);
   assert.deepEqual(seen.slice(-2).map(x=>x.events[0].name).sort(),['chapter_open','page_view']);
+  assert.equal(seen.findLast(x=>x.events[0].name==='chapter_open').events[0].params.mp_edition,'en');
+  assert.ok(seen.findLast(x=>x.events[0].name==='page_view').events[0].params.mp_viewport);
+  await page.evaluate(()=>{for(let i=0;i<2;i++) window.dispatchEvent(new ErrorEvent('error',{message:'private error detail'}));});
+  await page.waitForFunction(()=>window.errorPosts===1);
+  assert.equal(quality.filter(x=>x.events[0].name==='client_error').length,1);
+  assert.ok(quality.some(x=>x.events[0].name==='page_load_timing'));
+  assert.ok(!JSON.stringify(quality).includes('private error detail'));
   await page.click('[data-mode="individual"]');
   await page.click('#audio-demo');
   await page.waitForFunction(()=>window.replies.length===4);

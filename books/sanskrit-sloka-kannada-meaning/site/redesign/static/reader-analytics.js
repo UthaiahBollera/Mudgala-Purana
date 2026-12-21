@@ -13,15 +13,16 @@
   document.querySelector('main')?.before(banner);
   const footer = document.querySelector('body > footer, footer.bottom');
   if (footer) footer.append(settings);
-  const cookie = '__Host-mp-analytics-v3';
-  const key = 'mp.analytics.client.v2';
-  const sessionKey = 'mp.analytics.session.v1';
-  const chapter = /^\/kn\/mudgala-purana\/khanda-[1-9]\/\d{1,2}\/$/.test(path);
+  const cookie = '__Host-mp-analytics-v4';
+  const key = 'mp.analytics.client.v3';
+  const sessionKey = 'mp.analytics.session.v2';
+  const editions = new Set(['kn','mr','gu','sa','en','hi','fr','ta','te','ru','zh','ar','ml','as','or','es','de','pt','ja']);
+  const chapter = /^\/[a-z]{2,3}\/mudgala-purana\/khanda-[1-9]\/\d{1,2}\/$/.test(path);
   const choice = () => {
     const cookies = document.cookie.split(/;\s*/);
     const current = cookies.find(s=>s===cookie+'=1'||s===cookie+'=0')?.at(-1);
     // Keep existing rejections; older acceptance did not cover attribution.
-    return current ?? (cookies.some(c=>['__Host-mp-analytics=0','__Host-mp-analytics-v2=0'].includes(c)) ? '0' : undefined);
+    return current ?? (cookies.some(c=>['__Host-mp-analytics=0','__Host-mp-analytics-v2=0','__Host-mp-analytics-v3=0'].includes(c)) ? '0' : undefined);
   };
   const source = () => {
     if (!document.referrer) return 'no_referrer';
@@ -42,7 +43,7 @@
   const lifetime=15552000000; // Same 180-day cap as the consent cookie.
   const idPattern=/^[1-9]\d{8,9}\.[1-9]\d{8,9}$/;
   function clearAnalytics() {
-    try {for(const item of [key,sessionKey,'mp.analytics.client.v1']) localStorage.removeItem(item);} catch {}
+    try {for(const item of [key,sessionKey,'mp.analytics.client.v1','mp.analytics.client.v2','mp.analytics.session.v1']) localStorage.removeItem(item);} catch {}
   }
   function identity() {
     const now=Date.now();
@@ -61,7 +62,7 @@
     localStorage.setItem(sessionKey,JSON.stringify(session));
     return {client:row.id,session:session.id,browser:isNew?'new':'returning'};
   }
-  let counted = false, lastActivity=0;
+  let counted = false, measuredLoad=false, lastActivity=0;
   let lastSample=0;
   const reached=new Set();
   const once=new Set();
@@ -70,13 +71,29 @@
     if (!optedIn() || location.origin !== origin || location.pathname !== path) return;
     try {
       const {client,session,browser}=identity();
+      const viewport=innerWidth<600?'compact':innerWidth<1024?'medium':'wide';
       const device=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
       void fetch('/api/reader-analytics/',{method:'POST',credentials:'same-origin',
         referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',keepalive:true,
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({event,path,client,session,device,source:source(),...(event==='page_view'?{browser}:details)})}).catch(()=>{});
+        body:JSON.stringify({event,path,client,session,device,source:source(),...(event==='page_view'?{browser,viewport}:details)})}).catch(()=>{});
     } catch {}
   }
+  function measureLoad() {
+    if (measuredLoad || !optedIn()) return;
+    const ms=performance.getEntriesByType('navigation')[0]?.loadEventEnd;
+    if (!Number.isFinite(ms) || ms<=0) return;
+    measuredLoad=true;
+    send('page_load_timing',{metric:ms<1000?'under_1s':ms<3000?'1_to_3s':ms<10000?'3_to_10s':'over_10s'});
+  }
+  window.addEventListener('load',()=>setTimeout(measureLoad,0),{once:true});
+  function reportError(metric) {
+    if (!optedIn() || once.has(metric)) return;
+    once.add(metric);
+    send('client_error',{metric});
+  }
+  window.addEventListener('error',event=>reportError(event.target===window?'js_error':'resource_error'),true);
+  window.addEventListener('unhandledrejection',()=>reportError('promise_rejection'));
   function view() {
     if (!counted && optedIn()) {
       counted=true;
@@ -84,6 +101,7 @@
       lastActivity=now;
       lastSample=now;
       send('page_view');
+      measureLoad();
       if(chapter) send('chapter_open',{action:'open'});
     }
   }
@@ -103,8 +121,13 @@
     if (value !== '1' && value !== '0') return;
     const wasSettled = Boolean(choice());
     document.cookie=cookie+'='+value+'; Path=/; Secure; SameSite=Strict; Max-Age=15552000';
-    if (value==='0' || !optedIn()) {clearAnalytics();counted=false;reached.clear();once.clear();lastActivity=lastSample=0;}
-    if (value==='1') view();
+    // Honor revocation even if the deployment rolls back to V3.
+    if (value==='0') document.cookie='__Host-mp-analytics-v3=0; Path=/; Secure; SameSite=Strict; Max-Age=15552000';
+    if (value==='0' || !optedIn()) {clearAnalytics();counted=measuredLoad=false;reached.clear();once.clear();lastActivity=lastSample=0;}
+    if (value==='1') {
+      try {for (const item of ['mp.analytics.client.v1','mp.analytics.client.v2','mp.analytics.session.v1']) localStorage.removeItem(item);} catch {}
+      view();
+    }
     show(false);
     if (wasSettled) settings.focus({preventScroll:true});
     else {
@@ -167,10 +190,10 @@
     if(!el.matches('a[href]')) return;
     const url = new URL(el.href,origin);
     const file=download(url,el);
-    if(file) return send('file_download',file);
+    if(file) return send(file.action==='view'?'pdf_view':'file_download',file);
     if(url.origin!==origin) return;
     const lang=el.dataset.edition;
-    if (['kn','sa','en','hi'].includes(lang)) return send('language_use',{action:'edition_open',language:lang});
+    if (editions.has(lang)) return send('language_use',{action:'edition_open',language:lang});
     if(el.id==='reader-languages'||url.hash==='#languages') return action('language_use','list_open');
     if(el.closest('.chapter-end')||el.matches('.reader-pagination a:last-child')) return action('reader_navigation','next');
     if(el.matches('.reader-pagination a:first-child:not(.chapter-index)')) return action('reader_navigation','previous');
