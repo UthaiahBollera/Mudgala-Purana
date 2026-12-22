@@ -17,6 +17,7 @@
   try{prefs=JSON.parse(localStorage.getItem(prefsKey)||'{}')||{};}catch{}
   let scale=Number.isFinite(prefs.scale)?Math.min(1.8,Math.max(.9,prefs.scale)):1;
   let mode=prefs.mode==='individual'?'individual':'grouped',anchors=[],saveTimer;
+  let preferredAnchor=anchor();
   const script=document.querySelector('#shloka-script');
   let scriptValue=prefs.script==='deva'?'deva':'latin';
   const toolbar=document.querySelector('#reader-options'), toggle=document.querySelector('.reader-options-toggle');
@@ -64,17 +65,20 @@
   }
   function align(id,focus=false){
     const x=locate(id);if(!x)return;
+    if(readingEdition.versePattern.test(id))preferredAnchor=id;
     setScroll(scrollPosition()+x.getBoundingClientRect().top-readingTop()-12);
     if(focus&&x.hasAttribute('tabindex'))x.focus({preventScroll:true});
   }
   function visibleVerse(){
     const top=readingTop()+12;
-    // Keep an explicitly linked verse while it is near the reading edge.
-    // Font and audio controls can shift it just below that edge after loading.
-    const linked=locate(anchor());
+    // An intentional verse selection survives layout shifts and the browser
+    // scrolling a verse's audio button into view. Actual reading scroll clears it.
+    const linked=locate(preferredAnchor);
     if(linked && readingEdition.versePattern.test(linked.id)){
       const box=linked.getBoundingClientRect();
-      if(box.top<=top+Math.min(100,innerHeight*.2)&&box.bottom>top) return linked.id;
+      const bottom=pageScroll()?innerHeight:pane.getBoundingClientRect().bottom;
+      if(box.top<bottom-12&&box.bottom>top)return linked.id;
+      preferredAnchor='';
     }
     let lo=0,hi=anchors.length;
     while(lo<hi){
@@ -181,6 +185,12 @@
   languageLink.addEventListener('click',()=>{languageLink.href=languagePath();});
   document.querySelectorAll('[data-reader-languages]').forEach(link=>link.addEventListener('click',()=>{link.href=languagePath();}));
   content.addEventListener('click',e=>{
+    const audio=e.target.closest('.verse-audio-play');
+    if(audio){
+      const id=audio.closest('[id]')?.id;
+      if(id&&readingEdition.versePattern.test(id)){preferredAnchor=id;savePosition(id);}
+      return;
+    }
     const link=e.target.closest('a[href^="#"]');
     if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     const hash=link.getAttribute('href');
@@ -230,6 +240,15 @@
     updateStickyOffset();
     if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(updateStickyOffset);observer.observe(position);if(header)observer.observe(header);}
   }
+  const forgetSelection=()=>{preferredAnchor='';};
+  window.addEventListener('wheel',forgetSelection,{passive:true});
+  window.addEventListener('touchmove',forgetSelection,{passive:true});
+  document.addEventListener('keydown',e=>{
+    if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)&&!e.target.closest?.('button,input,select,textarea,a'))forgetSelection();
+  });
+  window.addEventListener('pointerdown',e=>{
+    if(e.clientX>=document.documentElement.clientWidth)forgetSelection();
+  });
   pane.addEventListener('scroll',queueSave,{passive:true});
   window.addEventListener('scroll',()=>{if(pageScroll())queueSave();},{passive:true});
   window.addEventListener('pagehide',savePosition);
