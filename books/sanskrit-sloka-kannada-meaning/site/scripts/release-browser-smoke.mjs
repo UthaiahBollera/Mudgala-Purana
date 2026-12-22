@@ -78,6 +78,14 @@ try {
   assert.deepEqual(await page.$$eval('#language-list a[data-edition]',links=>Object.fromEntries(links.map(a=>[a.dataset.edition,a.pathname]))),firstChapterByEdition);
   assert.equal(await page.$('#language-unavailable,#unavailable-language-list,#language-list [data-available="false"]'),null);
   await page.setJavaScriptEnabled(true);
+  // Real phone screenshots are optional CI artifacts, not public site routes.
+  const screenshotDir=process.env.READER_SCREENSHOTS_DIR;
+  async function capture(p,name){
+    if(!screenshotDir)return;
+    await fs.mkdir(screenshotDir,{recursive:true});
+    await p.evaluate(async()=>{await document.fonts.ready;});
+    await p.screenshot({path:path.join(screenshotDir,name+'.png')});
+  }
   // Targeted tests for the new reader features, before the broader release walk.
   const feature=await browser.newPage();
   try {
@@ -115,6 +123,46 @@ try {
         assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
       }
     }
+    // Inspect actual mobile reading chrome, sheet, focus and player geometry.
+    for(const width of [320,360,390]){
+      await feature.setViewport({width,height:844,isMobile:true,hasTouch:true});
+      for(const code of ['en','kn','ar']){
+        const url=origin+'/'+code+'/mudgala-purana/khanda-1/1/?listen=1';
+        await feature.goto(url,{waitUntil:'load'});
+        await feature.waitForSelector('.chapter-audio-dock:not([hidden])',{visible:true});
+        await feature.waitForSelector('.reader-position:not([hidden])',{visible:true});
+        const sizes=await feature.evaluate(()=>{
+          const r=s=>document.querySelector(s).getBoundingClientRect();
+          const controls=['.reader-contents-link','.reader-options-toggle','.reader-focus-toggle','.chapter-audio-prev','.chapter-audio-toggle','.chapter-audio-next','.chapter-audio-minimize','.chapter-audio-speed'];
+          const header=r('.sacred-masthead'),bar=r('.reader-position'),dock=r('.chapter-audio-dock'),verse=r('#kh01-ch001-v001');
+          return {overflow:document.documentElement.scrollWidth>innerWidth+1,header:header.height,bar:bar.height,dock:dock.height,verseTop:verse.top,playerTop:dock.top,controls:controls.map(s=>({s,w:r(s).width,h:r(s).height})),hidden:getComputedStyle(document.querySelector('.reader-toolbar')).display};
+        });
+        assert.equal(sizes.overflow,false,code+' '+width+' overflow');
+        assert.ok(sizes.header<=60&&sizes.bar<=70&&sizes.dock<=132,JSON.stringify(sizes));
+        assert.ok(sizes.verseTop<sizes.playerTop-100,JSON.stringify(sizes)+' scripture starts too late');
+        assert.equal(sizes.hidden,'none');
+        for(const b of sizes.controls)assert.ok(b.w>=43.5&&b.h>=43.5,JSON.stringify(b)+' undersized '+code+' '+width);
+        await capture(feature,code+'-'+width+'-reader');
+        await feature.click('.reader-options-toggle');
+        assert.equal(await feature.$eval('#reader-options',e=>e.getAttribute('aria-modal')),'true');
+        assert.equal(await feature.$eval('#reader-options .reader-options-close',e=>e===document.activeElement),true);
+        assert.equal(await feature.$eval('.reader-scroller',e=>e.inert),true);
+        assert.ok(await feature.$eval('#reader-options',e=>{const b=e.getBoundingClientRect();return b.bottom<=innerHeight+1&&b.top>=0&&b.width<=innerWidth+1;}));
+        if(width===390)await capture(feature,code+'-390-options');
+        await feature.keyboard.press('Escape');
+        assert.equal(await feature.$eval('.reader-options-toggle',e=>e.getAttribute('aria-expanded')),'false');
+        assert.equal(await feature.$eval('.reader-scroller',e=>e.inert),false);
+        await feature.click('.reader-focus-toggle');
+        assert.equal(await feature.$eval('.sacred-masthead',e=>getComputedStyle(e).display),'none');
+        if(width===390)await capture(feature,code+'-390-focus');
+        await feature.keyboard.press('Escape');
+        await feature.click('.chapter-audio-minimize');
+        assert.ok(await feature.$eval('.chapter-audio-dock',e=>e.getBoundingClientRect().height<80));
+        assert.equal(await feature.$eval('.chapter-audio-minimize',e=>e.getAttribute('aria-expanded')),'false');
+        await feature.click('.chapter-audio-minimize');
+      }
+    }
+    await feature.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
     // Real media playback rather than merely testing a button or mocked ended event.
     await feature.goto(origin+'/en/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001',{waitUntil:'load'});
     await feature.waitForSelector('.chapter-audio-dock:not([hidden])',{visible:true});
@@ -133,10 +181,23 @@ try {
       return d.dataset.currentVerse==='kh01-ch001-v002'&&!a.paused&&a.currentTime>0&&d.querySelector('.chapter-audio-toggle').getAttribute('aria-pressed')==='true';
     },{timeout:15000});
     assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.playbackRate),1.5);
+    assert.equal(await feature.$eval('#kh01-ch001-v002',e=>e.hasAttribute('data-verse-playing')),true);
+    assert.ok(await feature.$eval('#chapter-content',e=>!!e.querySelector('[data-audio-meaning]')));
+    assert.equal(await feature.$eval('#sacred-jump',e=>e.value),'kh01-ch001-v002');
+    await capture(feature,'en-390-playing');
+    await feature.click('.chapter-audio-prev');
+    await feature.waitForFunction(()=>document.querySelector('.chapter-audio-dock').dataset.currentVerse==='kh01-ch001-v001'&&document.querySelector('.chapter-audio-toggle').getAttribute('aria-pressed')==='true');
+    await feature.click('.chapter-audio-next');
+    await feature.waitForFunction(()=>document.querySelector('.chapter-audio-dock').dataset.currentVerse==='kh01-ch001-v002'&&document.querySelector('.chapter-audio-toggle').getAttribute('aria-pressed')==='true');
+    await feature.waitForFunction(()=>!document.querySelector('.chapter-audio-seek').disabled);
+    await feature.$eval('.chapter-audio-seek',e=>{e.value=String(Number(e.max)/2);e.dispatchEvent(new Event('input'));});
+    assert.ok(await feature.$eval('.chapter-audio-dock audio',a=>a.currentTime>=a.duration*.45));
+    await feature.click('.chapter-audio-follow');
+    assert.equal(await feature.$eval('.chapter-audio-follow',e=>e.getAttribute('aria-pressed')),'false');
     await feature.click('.chapter-audio-toggle');
     await feature.waitForSelector('.chapter-audio-toggle[aria-pressed="false"]');
     assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.paused),true);
-    console.log('PASS: chapter finder, reversible focus mode, real continuous audio and playback speed.');
+    console.log('PASS: mobile reading chrome (320/360/390), reading sheet, focus, chapter finder, real continuous audio, previous/next, seek, speed, and text following.');
   } finally {await feature.close();}
   const probeUrls=[...routes,...additionalRoutes].map(({url})=>url);
   assert.equal(new Set(probeUrls).size,probeUrls.length,'duplicate catalog browser route');

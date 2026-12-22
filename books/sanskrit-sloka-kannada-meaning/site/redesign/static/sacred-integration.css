@@ -237,3 +237,76 @@ html:has(.reader-page){scroll-padding-block-start:var(--reader-sticky-offset,120
 .reader-page.reader-focus .reader-toolbar.options-open{position:fixed;z-index:14;inset-block-start:var(--reader-sticky-offset,60px);inset-inline:max(12px,calc((100vw - 650px)/2));width:auto;max-height:calc(100dvh - var(--reader-sticky-offset,60px) - 12px);overflow:auto;box-shadow:0 12px 30px #182e2926;border:1px solid var(--control-border);border-radius:8px;background:var(--surface);padding:14px;display:grid;gap:12px}
 .reader-page.reader-focus .sacred-grid{display:none}
 @media(max-width:760px){.reader-page .reader-options-toggle{max-width:39%;flex-shrink:0}}
+
+/* Mobile book reader: compact chapter context, clean scripture and a sheet for
+   reading settings. The desktop chapter guide and document scroll stay intact. */
+.reader-language-glyph,.reader-contents-link,.reader-sheet-heading,.reader-aa{display:none}
+.reader-position-track{position:absolute;inset-inline:0;inset-block-end:0;height:2px;background:var(--line);overflow:hidden}
+.reader-position-fill{height:100%;background:var(--green);width:0}
+.reader-position-count{display:inline-flex;gap:3px;align-items:center;white-space:nowrap;color:var(--sub)}
+.reader-position-total{color:var(--sub);font-variant-numeric:tabular-nums}
+.reader-page .reader-position-copy{flex:1}
+.reader-page.reader-focus .reader-shell{align-items:stretch}
+.reader-page.reader-focus .reader-contents-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:var(--green);font-weight:650}
+.reader-page .reader-options-scrim:not([hidden]){position:fixed;inset:0;z-index:30;background:#122b2580}
+.reader-page .reader-toolbar.options-open,.reader-page.reader-focus .reader-toolbar.options-open{position:fixed;z-index:31;inset-inline:max(12px,calc((100vw - 560px)/2));inset-block-start:auto;inset-block-end:16px;width:auto;max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;display:grid;gap:14px;align-content:start;box-shadow:0 12px 40px #122b2540;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:16px}
+.reader-page .reader-toolbar.options-open .reader-sheet-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.reader-page .reader-sheet-heading h2{font:650 1.14rem/1.4 var(--sans);color:var(--ink);margin:0}
+.reader-page .reader-options-close{display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;border:1px solid var(--control-border);border-radius:8px;background:var(--panel);font:500 1.5rem/1 var(--sans);color:var(--green);flex:none}
+.reader-page .reader-toolbar.options-open .sacred-guide{display:none}
+.reader-page .reader-toolbar.options-open .reader-pickers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.reader-page .reader-toolbar.options-open .reader-pickers .sacred-picker:first-child{grid-column:1/-1}
+.reader-page .reader-toolbar.options-open .sacred-jump{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:8px}
+.reader-page .reader-toolbar.options-open .sacred-grid{display:none}
+.reader-page .reader-toolbar.options-open .reader-actions{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between}
+.reader-page .reader-toolbar.options-open :is(.reader-actions button,select){min-height:44px}
+@media(max-width:760px){
+  .reader-page .sacred-masthead{height:56px;background:var(--green-strong);border-color:var(--green-strong)}
+  .reader-page .sacred-masthead .header-inner{padding-inline:12px;gap:6px}
+  .reader-page .sacred-masthead .brand{color:white;flex:1;min-width:0}
+  .reader-page .sacred-masthead .brand-symbol{width:32px;height:32px;background:#1c5547;padding:3px}
+  .reader-page .sacred-masthead .brand strong{color:white;font-size:clamp(17px,5.2vw,21px)}
+  .reader-page .sacred-masthead .brand small{display:none}
+  .reader-page .sacred-masthead .menu-button{width:44px;height:44px;border:0;background:transparent;flex:none}
+  .reader-page .sacred-masthead .menu-button span{background:white!important}
+  .reader-page .reader-language-shortcut{display:grid;place-items:center;width:44px;height:44px;flex:none;color:white;border:1px solid #9db8ac;border-radius:8px}
+  .reader-page .reader-language-text{display:none}
+  .reader-page .reader-language-glyph{display:flex;align-items:baseline;font:650 1rem/1 var(--sans);gap:1px}
+  .reader-page .reader-language-glyph small{font-size:.8rem;line-height:1;color:inherit}
+  .reader-page .reader-position:not([hidden]){width:100%;display:flex;gap:5px;min-height:56px;padding:5px 10px 7px;background:var(--surface);align-items:center}
+  .reader-page .reader-contents-link{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:44px;max-width:64px;min-height:44px;padding:3px 4px;color:var(--green);font:650 .65rem/1.15 var(--sans);text-align:center}
+  .reader-page .reader-contents-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .reader-contents-icon{position:relative;display:block;width:16px;height:13px;border-block:1.6px solid currentColor}
+  .reader-contents-icon:after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1.6px solid currentColor}
+  .reader-page .reader-position-copy{flex:1;min-width:0;gap:2px;display:grid;align-content:center;text-align:start;padding-inline:3px}
+  .reader-page .reader-position-chapter{font:650 .76rem/1.35 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .reader-page .reader-position-count{font:500 .73rem/1.35 var(--sans)}
+  .reader-page .reader-position .reader-options-toggle{display:grid;place-items:center;flex:0 0 44px;max-width:none;height:44px;padding:0;border-radius:8px;border:1px solid var(--control-border);background:var(--surface)}
+  .reader-page .reader-aa{display:block;font:650 1rem/1 var(--serif);color:var(--green)}
+  .reader-page .reader-options-label{display:none}
+  .reader-page .reader-position .reader-focus-toggle{border-radius:8px;flex:0 0 44px;height:44px}
+  .reader-page .reader-toolbar.options-open,.reader-page.reader-focus .reader-toolbar.options-open{inset-inline:0;inset-block-end:0;max-height:min(82dvh,680px);border-radius:18px 18px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom));gap:14px}
+  .reader-page .reader-shell{width:100%;padding-block-end:18px}
+  .reader-page .reader-content{padding:0 16px 16px;font-size:calc(1.02rem * var(--reading-scale));line-height:1.68}
+  .reader-page .reader-content :is(.verse,p[lang^=sa]){font-size:1.18em;line-height:1.68}
+  .reader-page .reader-content .sacred-chapter-banner{margin:0 0 6px}
+  .reader-page .sacred-chapter-banner .chapter-intro{padding:14px 0}
+  .reader-page .sacred-chapter-banner .chapter-title{font-size:clamp(1.5rem,6.5vw,1.8rem);line-height:1.2;margin:4px 0 6px}
+  .reader-page .chapter-kicker,.reader-page .chapter-count{font-size:.75rem}
+  .reader-page .reader-content :is(article[id],.review-group,.packed-group){padding:12px 0;margin:0 0 10px}
+  .reader-page .reader-content .range-tag{margin-block:0 8px}
+  .reader-page .reader-content :is(p.meaning,.review-meaning,.packed-meanings p.meaning){background:#edf3ee;border:0;border-inline-start:2px solid #b8d0c1;border-radius:7px;padding:11px 12px;margin-block:8px 14px;font-size:1em;line-height:1.68;color:var(--text)}
+  .reader-page .reader-content .review-meaning p{font-size:1em;line-height:1.68;color:var(--text)}
+  .reader-page .reader-content .review-meaning p:last-child{margin-block-end:0}
+  .reader-page .reader-content .packed-meanings{margin-block-start:6px}
+  .reader-page .reader-content .meaning-reference{font-size:.72em;margin-block:0 4px}
+  .reader-page .reader-content .verse-audio-play{width:44px;margin-inline-start:4px;min-height:44px}
+  .reader-page.reader-focus .reader-position{width:100%}
+}
+@media(max-width:360px){
+  .reader-page .reader-position:not([hidden]){padding-inline:7px;gap:3px}
+  .reader-page .reader-contents-link{max-width:48px}
+  .reader-page .reader-position-copy{padding-inline:2px}
+  .reader-page .reader-content{padding-inline:13px}
+}
+@media print{.reader-options-scrim,.reader-sheet-heading{display:none!important}}

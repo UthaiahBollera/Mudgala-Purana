@@ -5,6 +5,7 @@ import edition_ui
 import about_pages
 import mission_pages
 import chapter_search
+import reader_chrome
 from khanda_downloads import NAMES
 
 ASSETS='/redesign-assets/'
@@ -41,7 +42,7 @@ def theme_header(s, route, lang, reader):
         return (rl+''.join(vals)) if mobile else ''.join(vals)+rl
     header=(f'<header class="header home-header sacred-masthead"><div class="header-inner">'
             f'<a class="brand mast-brand" href="/"><span class="brand-symbol mast-icon"><img src="{ASSETS}ganesha-mark.svg" alt="" width="44" height="44"></span><span><strong>{brand}</strong><small>{escape(caption)}</small></span></a>'
-            f'<nav class="home-nav" aria-label="{escape(label(lang,"ಮುಖ್ಯ ಸಂಚರಣೆ","Main navigation"),quote=True)}">{nav()}</nav>'+ (f'<a id="reader-languages" class="reader-language-shortcut" href="/#languages">{escape(label(lang,"ಭಾಷೆಗಳು","Languages"))}</a>' if reader else '')+
+            f'<nav class="home-nav" aria-label="{escape(label(lang,"ಮುಖ್ಯ ಸಂಚರಣೆ","Main navigation"),quote=True)}">{nav()}</nav>'+ (f'<a id="reader-languages" class="reader-language-shortcut" href="/#languages" aria-label="{escape(label(lang,"ಭಾಷೆಗಳು","Languages"),quote=True)}"><span class="reader-language-text">{escape(label(lang,"ಭಾಷೆಗಳು","Languages"))}</span><span class="reader-language-glyph" aria-hidden="true">文<small>A</small></span></a>' if reader else '')+
             '<button class="menu-button" id="menu-button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Menu"><span></span><span></span><span></span></button></div>'
             f'<nav class="mobile-menu" id="mobile-menu" aria-label="{escape(label(lang,"ಮುಖ್ಯ ಸಂಚರಣೆ","Navigation"),quote=True)}" hidden>{nav(True)}</nav></header>')
     # Preserve original reader language-selector link ID and handling on small screens.
@@ -117,17 +118,20 @@ def reader_page(s,route,lang):
     s=s.replace('<div class="reader-pickers">',f'<div class="sacred-guide"><h2>{escape(label(lang,"ಅಧ್ಯಾಯದ ಸಂಚರಣೆ","Chapter guide"))}</h2><p class="sacred-progress" aria-live="polite"></p><div class="progress-track"><div class="sacred-progress-fill"></div></div></div><div class="reader-pickers">',1)
     js=f'<div class="sacred-jump"><label for="sacred-jump">{escape(label(lang,"ಶ್ಲೋಕ","Jump to shloka"))}</label><select id="sacred-jump"></select></div><div class="verse-grid sacred-grid" aria-label="{escape(label(lang,"ಶ್ಲೋಕ","Shlokas"),quote=True)}"></div>'
     s=s.replace('</div>\n<p id="reading-status"',js+'</div>\n<p id="reading-status"',1)
-    options=escape(label(lang,"ಓದುವ ಆಯ್ಕೆಗಳು","Reading options"))
+    contents,close,options=(escape(v,quote=True) for v in reader_chrome.LABELS.get(lang,reader_chrome.LABELS['en']))
+    focus=escape(chapter_search.FOCUS.get(lang,chapter_search.FOCUS['en']),quote=True)
+    directory=f'/{lang}/mudgala-purana/chapters/'
     s=s.replace('<div class="reader-toolbar"', '<div id="reader-options" class="reader-toolbar"', 1)
-    s=re.sub(r'<div class="reader-position" aria-hidden="true" hidden>(.*?)</div>',
-        lambda m:'<div class="reader-position" hidden><div class="reader-position-copy">'+m[1]+'</div><button type="button" class="reader-options-toggle" aria-expanded="false" aria-controls="reader-options">'+options+' <span aria-hidden="true">⌄</span></button></div>', s, count=1, flags=re.S)
-    position=re.search(r'<div class="reader-position" hidden>.*?</button></div>',s,re.S)
-    if position:
-        focus=escape(chapter_search.FOCUS.get(lang,chapter_search.FOCUS['en']),quote=True)
-        button=f'<button type="button" class="reader-focus-toggle" aria-pressed="false" aria-label="{focus}" title="{focus}"><span aria-hidden="true">⛶</span></button>'
-        bar=position[0].replace('<button type="button" class="reader-options-toggle"',button+'<button type="button" class="reader-options-toggle"')
-        s=s[:position.start()]+s[position.end():]
-        s=s.replace('<div id="reader-options"',bar+'<div id="reader-options"',1)
+    s=s.replace('<div class="reader-pickers">',f'<div class="reader-sheet-heading"><h2 id="reader-sheet-title">{options}</h2><button type="button" class="reader-options-close" aria-label="{close}">×</button></div><div class="reader-pickers">',1)
+    bar=(f'<div class="reader-position" hidden>'
+        f'<a class="reader-contents-link" href="{directory}" aria-label="{contents}" title="{contents}"><span class="reader-contents-icon" aria-hidden="true"></span><span class="reader-contents-label">{contents}</span></a>'
+        '<div class="reader-position-copy"><span class="reader-position-chapter"></span><span class="reader-position-count"><span class="reader-position-verse"></span><span class="reader-position-total"></span></span></div>'
+        f'<button type="button" class="reader-options-toggle" aria-label="{options}" title="{options}" aria-expanded="false" aria-controls="reader-options"><span class="reader-aa" aria-hidden="true">Aa</span><span class="reader-options-label">{options}</span></button>'
+        f'<button type="button" class="reader-focus-toggle" aria-pressed="false" aria-label="{focus}" title="{focus}"><span aria-hidden="true">⛶</span></button>'
+        '<div class="reader-position-track" aria-hidden="true"><div class="reader-position-fill"></div></div></div>')
+    s,n=re.subn(r'<div class="reader-position" aria-hidden="true" hidden>.*?</div>', '',s,count=1,flags=re.S)
+    assert n==1,route
+    s=s.replace('<div id="reader-options"',bar+'<div class="reader-options-scrim" hidden></div><div id="reader-options"',1)
     # Label the chapter index distinctly from the verse progress.
     s=re.sub(r'(<a class="chapter-index"[^>]*>)([^<]+)',lambda m:m[1]+escape(label(lang,"ಅಧ್ಯಾಯ","Chapter"))+' '+m[2],s,count=1)
     # Allow the same Sanskrit verse to be read in Devanagari or IAST.
