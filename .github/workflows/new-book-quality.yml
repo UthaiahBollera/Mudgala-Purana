@@ -40,8 +40,13 @@ jobs:
       - name: Canonical book regression tests
         run: python3 -m unittest test_build.py
         working-directory: books/sanskrit-sloka-kannada-meaning
+      # The legacy reader smoke uses .sloka-entry and its native controls.
+      # Build the compatibility reader before exercising it; canonical production
+      # browser coverage remains in the separate Mudgala release workflow.
+      - name: Build compatibility reader for legacy browser tests
+        run: MUDGALA_PAGES_PREVIEW=1 npm run build
       - name: Browser reader controls and responsive smoke checks
-        run: npm run test:browser
+        run: MUDGALA_PAGES_PREVIEW=1 npm run test:browser
         env:
           CHROME_EXECUTABLE: /usr/bin/google-chrome
       - name: Stage validated Pages compatibility artifact
