@@ -89,3 +89,6 @@ body.library,body.reader-page{background:var(--canvas);color:var(--text)}
 .sacred-home #unavailable-language-list li:not([hidden]){display:flex}
 .sacred-home #unavailable-language-list li[hidden]{display:none}
 .reader-page .sacred-chapter-banner .chapter-intro-bottom a.primary{white-space:normal;overflow-wrap:anywhere;text-align:center}
+
+/* WCAG: inline verse links must be distinguishable from surrounding text without color. */
+.reader-page .reader-content a.num{color:var(--green);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
