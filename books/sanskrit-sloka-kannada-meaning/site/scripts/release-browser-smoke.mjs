@@ -43,6 +43,8 @@ try {
     .map(url=>({url,selector:'main',lang:'en'}));
   const allTranslations=process.env.CHECK_ALL_TRANSLATED_CHAPTERS==='1';
   const additionalRoutes=[];
+  const aboutCodes=['en','kn','sa','hi','fr','ta','te','ru','zh','ar','ml','as','or','es','de','pt','ja','mr','gu','bn','pa','ur'];
+  const aboutPath=code=>code==='en'?'/about-the-purana/':'/'+code+'/about-the-purana/';
   const artwork=JSON.parse(await fs.readFile(path.join('redesign','content','watercolor.json'),'utf8'));
   const missingArtCaptions=new Set();
   const firstChapterByEdition={};
@@ -122,6 +124,7 @@ try {
         assert.equal(info.verseAnchor,selector,url+' verse link target');
       }
       if(script){
+        assert.ok(await page.$$eval('.home-nav a,.mobile-menu a',links=>links.some(a=>a.pathname===(a.ownerDocument.documentElement.lang==='en'?'/about-the-purana/':'/'+a.ownerDocument.documentElement.lang+'/about-the-purana/'))),url+' localized About navigation');
         const reference=url.match(/\/khanda-(\d+)\/(\d+)\/$/);
         assert.ok(reference,url+' missing chapter reference');
         const plates=artwork[reference[1]+'.'+reference[2]]||[];
@@ -170,6 +173,32 @@ try {
         });
         assert.deepEqual(failures,[],url+' automated accessibility checks');
       }
+    }
+  }
+  // Each localized About page must render the four authored paragraphs and switch language with no JS.
+  for (const width of [320,1280]) {
+    await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+    for(const code of aboutCodes) {
+      const url=aboutPath(code);
+      assert.equal((await page.goto(origin+url,{waitUntil:'load'}))?.status(),200,url);
+      const info=await page.evaluate(()=>({lang:document.documentElement.lang,dir:document.documentElement.dir,
+        title:document.querySelector('.editorial-copy h1').textContent,paragraphs:[...document.querySelectorAll('.editorial-copy p')].map(p=>p.textContent),
+        overflow:document.documentElement.scrollWidth>innerWidth+1,
+        choices:[...document.querySelectorAll('.about-language-switcher a')].map(a=>({lang:a.lang,path:a.pathname,current:a.getAttribute('aria-current')})),
+        nav:[...document.querySelectorAll('.home-nav a,.mobile-menu a')].filter(a=>a.getAttribute('aria-current')==='page').map(a=>a.pathname)}));
+      assert.equal(info.lang,code,url);
+      assert.equal(info.dir||'ltr',['ar','ur'].includes(code)?'rtl':'ltr',url);
+      assert.equal(info.paragraphs.length,4,url);
+      if(!['en','kn'].includes(code)){
+        const data=JSON.parse(await fs.readFile(path.join('redesign','content','about',code+'.json'),'utf8'));
+        assert.equal(info.title,data.title,url);assert.deepEqual(info.paragraphs,data.paragraphs,url);
+      }
+      assert.equal(info.overflow,false,url);
+      assert.equal(info.choices.length,22,url);
+      for(const choice of info.choices){assert.equal(choice.path,aboutPath(choice.lang),url);assert.equal(choice.current,choice.lang===code?'page':null,url);}
+      assert.ok(info.nav.includes(url),url+' current nav');
+      await page.click('.about-language-switcher summary');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,url+' expanded language selector overflow');
     }
   }
   // Art must load without clipping, including on a narrow RTL edition.

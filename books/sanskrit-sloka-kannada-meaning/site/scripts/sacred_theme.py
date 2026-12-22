@@ -2,29 +2,32 @@
 import re
 from html import escape
 import edition_ui
+import about_pages
 
 ASSETS='/redesign-assets/'
 ORIGIN='https://mudgalapurana.com'
 
 def label(lang, kn, en):
-    return en if lang=='en' else edition_ui.label(lang,kn)
+    return about_pages.label(lang,en) if lang in about_pages.EXTRA_NAV else en if lang=='en' else edition_ui.label(lang,kn)
 
 def theme_header(s, route, lang, reader):
     # Retain existing dynamic data hooks, locale links, and the original Ganesha logo.
     root=route.startswith('/'+lang+'/mudgala-purana/')
-    base=f'/{lang}/mudgala-purana/' if root else '/kn/mudgala-purana/'
+    localized_about=about_pages.is_about(route)
+    has_reader=lang in about_pages.READERS
+    base=f'/{lang}/mudgala-purana/' if root or (localized_about and has_reader) else '/kn/mudgala-purana/'
     brand='ಮುದ್ಗಲ ಪುರಾಣ' if lang=='kn' else 'Mudgala Purana'
     old=re.search(r'<a class="mast-brand"[^>]*>.*?</a>',s,re.S)
     if old and root:
         t=re.search(r'</span><span>([^<]+)',old[0])
         if t:brand=t[1]
     caption=edition_ui.EDITION.get(lang,('ಕನ್ನಡ ಆವೃತ್ತಿ',))[0] if root else 'Digital scripture library'
-    links=[(base+'chapters/','ಅಧ್ಯಾಯಗಳು','Chapters',' data-chapters' if route=='/' else ''),
+    links=[(('/#languages' if localized_about and not has_reader else base+'chapters/'),'ಅಧ್ಯಾಯಗಳು','Chapters',' data-chapters' if route=='/' else ''),
            ('/#languages','ಭಾಷೆಗಳು','Languages',' id="reader-languages"' if reader else ''),
            ('/downloads/','ಡೌನ್‌ಲೋಡ್‌ಗಳು','Downloads',''),('/buy/','ಖರೀದಿ','Buy',''),
-           ('/kn/about-the-purana/' if lang=='kn' else '/about-the-purana/','ಪುರಾಣದ ಕುರಿತು','About the Purana',''),
+           (about_pages.route(lang),'ಪುರಾಣದ ಕುರಿತು','About the Purana',''),
            ('/kn/our-mission/' if lang=='kn' else '/our-mission/','ನಮ್ಮ ಧ್ಯೇಯ','Our Mission','')]
-    read='/#languages' if route=='/' or not root else (route if reader else base+'khanda-1/1/')
+    read=about_pages.READERS[lang] if localized_about and has_reader else '/#languages' if route=='/' or not root else (route if reader else base+'khanda-1/1/')
     def nav(mobile=False):
         vals=[]
         for dest,kn,en,hook in links:
@@ -45,7 +48,7 @@ def theme_header(s, route, lang, reader):
 
 def foot(s,lang,route):
     if route.startswith('/sanskrit-kannada/'):return s
-    footer='<footer class="home-footer"><div><a class="brand-footer" href="/">Mudgala Purana</a><p>A free digital scripture library.</p></div><nav aria-label="Footer navigation">'+''.join(f'<a href="{p}">{escape(label(lang,k,e))}</a>' for p,k,e in [('/#languages','ಭಾಷೆಗಳು','Languages'),('/downloads/','ಡೌನ್‌ಲೋಡ್‌ಗಳು','Downloads'),('/buy/','ಖರೀದಿ','Buy'),('/kn/about-the-purana/' if lang=='kn' else '/about-the-purana/','ಪುರಾಣದ ಕುರಿತು','About the Purana'),('/kn/our-mission/' if lang=='kn' else '/our-mission/','ನಮ್ಮ ಧ್ಯೇಯ','Our Mission')])+'</nav></footer>'
+    footer='<footer class="home-footer"><div><a class="brand-footer" href="/">Mudgala Purana</a><p>A free digital scripture library.</p></div><nav aria-label="Footer navigation">'+''.join(f'<a href="{p}">{escape(label(lang,k,e))}</a>' for p,k,e in [('/#languages','ಭಾಷೆಗಳು','Languages'),('/downloads/','ಡೌನ್‌ಲೋಡ್‌ಗಳು','Downloads'),('/buy/','ಖರೀದಿ','Buy'),(about_pages.route(lang),'ಪುರಾಣದ ಕುರಿತು','About the Purana'),('/kn/our-mission/' if lang=='kn' else '/our-mission/','ನಮ್ಮ ಧ್ಯೇಯ','Our Mission')])+'</nav></footer>'
     if re.search(r'<footer class="wrap bottom"',s):s=re.sub(r'<footer class="wrap bottom".*?</footer>',lambda _:footer,s,flags=re.S,count=1)
     else:s=s.replace('</body>',footer+'</body>',1)
     return s
