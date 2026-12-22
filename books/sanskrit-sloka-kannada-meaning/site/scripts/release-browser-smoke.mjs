@@ -477,7 +477,7 @@ try {
     for(const [url,language] of [[english,'en'],[knFirst,'kn']]){
       await page.goto(origin+url,{waitUntil:'load'});
       assert.equal(await page.$eval('.story-art figure,.story-art',e=>e.lang),language);
-      assert.deepEqual(await page.$eval('.sacred-picker label',labels=>labels.map(l=>l.htmlFor)),['reading-language','khanda-select','chapter-select']);
+      assert.deepEqual(await page.$$eval('.sacred-picker label',labels=>labels.map(l=>l.htmlFor)),['reading-language','khanda-select','chapter-select']);
       assert.ok(await page.$eval('.sacred-chapter-banner img',e=>e.getBoundingClientRect().width<innerWidth*.45),'Mobile chapter banner should leave room for the title and verse controls');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
       await page.click('[data-mode="individual"]');
