@@ -1,22 +1,13 @@
 const field=document.querySelector('#find-language');
-const entries=[...document.querySelectorAll('#language-list li,#unavailable-language-list li')];
-const unpublished=document.querySelector('#language-unavailable');
-let searching=false,unpublishedWasOpen=false;
+const entries=[...document.querySelectorAll('#language-list li')];
 const fold=(s)=>s.normalize('NFD').replace(/(\p{Script=Latin})\p{Mark}+/gu,'$1').normalize('NFC').toLocaleLowerCase().trim();
 function render(){
-  const q=fold(field.value); let count=0,unavailable=0;
-  if(q&&!searching)unpublishedWasOpen=!!unpublished?.open;
+  const q=fold(field.value); let count=0;
   entries.forEach(el=>{
     const ok=fold(el.dataset.lang).includes(q);
     el.hidden=!ok;
-    if(ok){count++;if(el.dataset.available==='false')unavailable++;}
+    if(ok)count++;
   });
-  if(unpublished){
-    unpublished.hidden=!!q&&!unavailable;
-    if(q)unpublished.open=!!unavailable;
-    else if(searching)unpublished.open=unpublishedWasOpen;
-  }
-  searching=!!q;
   document.querySelector('#result-count').textContent=count+' '+(count===1?'language':'languages');
   document.querySelector('#empty').hidden=count>0;
 }

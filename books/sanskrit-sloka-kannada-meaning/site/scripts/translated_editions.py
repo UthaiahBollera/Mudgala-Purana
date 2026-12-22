@@ -230,12 +230,8 @@ def home_cards(page, editions, total_chapters):
         published=[row for row in listed if 'data-available="true"' in row]
         unlisted=[row for row in listed if 'data-available="false"' in row]
         assert len(published)==len(editions)+1 and len(listed)==len(published)+len(unlisted)
-        if not unlisted:return match[0]
-        return (match[1]+'\n'.join(published)+'</ul>'
-                '<details class="language-unavailable" id="language-unavailable">'
-                '<summary>Languages not yet available</summary>'
-                '<ul class="lang-list" id="unavailable-language-list">'+
-                '\n'.join(unlisted)+'</ul></details>')
+        # Planned language entries remain private build-time inventory only.
+        return match[1]+'\n'.join(published)+'</ul>'
     page,n=re.subn(pattern,separate,page,count=1,flags=re.S)
     assert n==1
     return page

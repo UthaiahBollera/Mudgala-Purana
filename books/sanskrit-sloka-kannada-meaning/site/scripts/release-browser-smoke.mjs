@@ -76,6 +76,7 @@ try {
   await page.setJavaScriptEnabled(false);
   await page.goto(origin+'/',{waitUntil:'load'});
   assert.deepEqual(await page.$$eval('#language-list a[data-edition]',links=>Object.fromEntries(links.map(a=>[a.dataset.edition,a.pathname]))),firstChapterByEdition);
+  assert.equal(await page.$('#language-unavailable,#unavailable-language-list,#language-list [data-available="false"]'),null);
   await page.setJavaScriptEnabled(true);
   const probeUrls=[...routes,...additionalRoutes].map(({url})=>url);
   assert.equal(new Set(probeUrls).size,probeUrls.length,'duplicate catalog browser route');
@@ -519,7 +520,8 @@ try {
   for(const width of [320,360,390]){
     await page.setViewport({width,height:820,isMobile:true,hasTouch:true});
     await page.goto(origin+'/',{waitUntil:'load'});
-    assert.equal(await page.$eval('#language-unavailable',el=>el.open),false);
+    assert.equal(await page.$('#language-unavailable,#unavailable-language-list,#language-list [data-available="false"]'),null);
+    assert.doesNotMatch(await page.$eval('#languages',el=>el.textContent),/Languages not yet available|Not yet available/);
     const counts=await page.$$eval('#language-list a[data-edition]',links=>links.map(a=>a.dataset.edition));
     assert.equal(counts.length,catalog.editions.length);
     const search='#find-language';
@@ -528,11 +530,13 @@ try {
     const en=catalog.editions.find(e=>e.code==='en');
     assert.equal(enCoverage,en.chapterCount+' of '+catalog.editions.find(e=>e.code==='kn').chapterCount+' chapters');
     await page.$eval(search,e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));});
-    await page.type(search,'Bengali');
-    assert.deepEqual(await page.$eval('#language-unavailable',e=>[e.open,e.hidden]),[true,false]);
-    assert.equal(!!(await page.$('#unavailable-language-list li:not([hidden]) a')),false);
+    await page.type(search,'no-such-language-zzzz');
+    assert.equal(await page.$$eval('#language-list li:not([hidden])',els=>els.length),0);
+    assert.equal(await page.$eval('#empty',el=>el.hidden),false);
+    assert.equal(await page.$eval('#result-count',el=>el.textContent),'0 languages');
     await page.$eval(search,e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));});
-    assert.equal(await page.$eval('#language-unavailable',e=>e.open),false);
+    assert.equal(await page.$$eval('#language-list li:not([hidden])',els=>els.length),catalog.editions.length);
+    assert.equal(await page.$eval('#empty',el=>el.hidden),true);
     if(width===360){
       await page.evaluate(()=>localStorage.removeItem('mudgala.reading-position.v1'));
       await page.type(search,'English');
