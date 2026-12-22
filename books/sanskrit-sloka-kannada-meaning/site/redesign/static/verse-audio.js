@@ -34,7 +34,7 @@
     const option=document.createElement('option');option.value=String(rate);option.textContent=rate+'×';speed.append(option);
   }
   speed.value='1';speed.addEventListener('change',()=>{player.playbackRate=Number(speed.value);});
-  details.append(playingLabel,time,progress);dock.append(dockButton,details,speed);
+  details.append(playingLabel,time,progress);player.hidden=true;dock.append(dockButton,details,speed,player);
   document.body.append(dock);
   dockButton.addEventListener('click',()=>{
     if(!player.paused){metric('paused');player.pause();return;}
@@ -61,6 +61,7 @@
     dockButton.textContent=playing?'⏸':'▶';
     dockButton.setAttribute('aria-pressed',String(playing));
     const verse=clips.find(v=>v.anchor===activeAnchor);
+    dock.dataset.currentVerse=activeAnchor||'';
     dockButton.setAttribute('aria-label',verse?audioLabel.replace('{verse}',String(verse.number)):listenLabel);
     playingLabel.textContent=verse?audioLabel.replace('{verse}',String(verse.number)):listenLabel;
   }
@@ -69,7 +70,7 @@
     announce.textContent = message;
     if(message)playingLabel.textContent=message;
   };
-  player.addEventListener('pause', () => reset());
+  player.addEventListener('pause', () => {if(player.paused)reset();});
   player.addEventListener('ended', () => {
     metric('finished');reset();
     if(continuous){
@@ -83,7 +84,7 @@
     time.textContent=durationText(player.currentTime)+' / '+durationText(player.duration);
   }
   player.addEventListener('timeupdate',updateTime);player.addEventListener('loadedmetadata',updateTime);
-  player.addEventListener('error', () => reset(audioError));
+  player.addEventListener('error', () => {continuous=false;reset(audioError);});
   window.addEventListener('pagehide', () => player.pause());
   async function play(verse){
     const clip=verse.audio, target=document.getElementById(verse.anchor),button=target?.querySelector('.verse-audio-play');
@@ -95,7 +96,7 @@
     if(activeAnchor!==verse.anchor||player.error||(blob&&!objectUrl&&player.ended)){
       player.pause();reset();active=button;activeAnchor=verse.anchor;
       releaseObjectUrl();if(blob)objectUrl=URL.createObjectURL(blob);
-      player.src=objectUrl||url.href;
+      player.src=objectUrl||url.href;player.playbackRate=Number(speed.value);updateTime();
     }
     active=button;
     try{
@@ -106,7 +107,7 @@
         paint(active,true);
       }
     }catch(error){
-      if(activeAnchor===verse.anchor&&error.name!=='AbortError'){metric('error');reset(audioError);}
+      if(activeAnchor===verse.anchor&&error.name!=='AbortError'){metric('error');continuous=false;reset(audioError);}
     }
   }
   function mount(verses) {
@@ -124,13 +125,13 @@
       button.className = 'verse-audio-play';
       button.setAttribute('aria-label', audioLabel.replace('{verse}', String(verse.number)));
       if (activeAnchor === verse.anchor) active = button;
+      target.prepend(button);
       paint(button, active === button && !player.paused && !player.ended);
       button.dataset.verseAudio = verse.id;
       button.addEventListener('click', () => {
         if (activeAnchor === verse.anchor && !player.paused) { metric('paused'); player.pause(); return; }
         continuous=false;void play(verse);
       });
-      target.prepend(button);
       count++;
     }
     if(count){

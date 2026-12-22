@@ -78,6 +78,66 @@ try {
   assert.deepEqual(await page.$$eval('#language-list a[data-edition]',links=>Object.fromEntries(links.map(a=>[a.dataset.edition,a.pathname]))),firstChapterByEdition);
   assert.equal(await page.$('#language-unavailable,#unavailable-language-list,#language-list [data-available="false"]'),null);
   await page.setJavaScriptEnabled(true);
+  // Targeted tests for the new reader features, before the broader release walk.
+  const feature=await browser.newPage();
+  try {
+    for(const width of [320,1280]){
+      await feature.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      for(const [code,query] of [['en','1.1'],['kn','೧.೧'],['ar','١.١']]){
+        const base='/'+code+'/mudgala-purana/';
+        await feature.goto(origin+base+'chapters/',{waitUntil:'load'});
+        await feature.waitForSelector('#chapter-search-input',{visible:true});
+        const search='#chapter-search-input';
+        await feature.type(search,query);
+        assert.deepEqual(await feature.$$eval('.chapter-search-results a',as=>as.map(a=>a.pathname)),[base+'khanda-1/1/']);
+        assert.equal(await feature.$eval('.crawlable-list',el=>el.hidden),true);
+        await feature.$eval(search,el=>{el.value='zzz_no_match';el.dispatchEvent(new Event('input'));});
+        assert.equal(await feature.$$eval('.chapter-search-results a',as=>as.length),0);
+        await feature.$eval(search,el=>{el.value='';el.dispatchEvent(new Event('input'));});
+        assert.equal(await feature.$eval('.crawlable-list',el=>el.hidden),false);
+        assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+        await feature.goto(origin+base+'khanda-1/1/?listen=1#kh01-ch001-v004',{waitUntil:'load'});
+        await feature.waitForSelector('.reader-focus-toggle',{visible:true});
+        await feature.waitForSelector('.reader-position-verse');
+        const anchorBefore=await feature.$eval('#sacred-jump',e=>e.value);
+        await feature.click('.reader-focus-toggle');
+        assert.equal(await feature.$eval('.reader-focus-toggle',e=>e.getAttribute('aria-pressed')),'true');
+        assert.equal(await feature.$eval('.sacred-masthead',e=>getComputedStyle(e).display),'none');
+        assert.equal(await feature.$eval('.reader-toolbar',e=>getComputedStyle(e).display),'none');
+        await feature.click('.reader-options-toggle');
+        assert.notEqual(await feature.$eval('.reader-toolbar',e=>getComputedStyle(e).display),'none');
+        await feature.keyboard.press('Escape');
+        await feature.keyboard.press('Escape');
+        assert.equal(await feature.$eval('.reader-focus-toggle',e=>e.getAttribute('aria-pressed')),'false');
+        assert.notEqual(await feature.$eval('.sacred-masthead',e=>getComputedStyle(e).display),'none');
+        assert.ok(anchorBefore);
+        assert.equal(new URL(feature.url()).hash,'#kh01-ch001-v004');
+        assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      }
+    }
+    // Real media playback rather than merely testing a button or mocked ended event.
+    await feature.goto(origin+'/en/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001',{waitUntil:'load'});
+    await feature.waitForSelector('.chapter-audio-dock:not([hidden])',{visible:true});
+    await feature.waitForFunction(()=>document.querySelector('#sacred-jump')?.value==='kh01-ch001-v001');
+    await feature.click('.chapter-audio-toggle');
+    await feature.waitForFunction(()=>{
+      const a=document.querySelector('.chapter-audio-dock audio');
+      return a&&!a.paused&&Number.isFinite(a.duration)&&a.currentTime>0;
+    },{timeout:15000});
+    assert.equal(await feature.$eval('.chapter-audio-dock',e=>e.dataset.currentVerse),'kh01-ch001-v001');
+    await feature.select('.chapter-audio-dock select','1.5');
+    assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.playbackRate),1.5);
+    await feature.$eval('.chapter-audio-dock audio',a=>{a.currentTime=Math.max(0,a.duration-.15);});
+    await feature.waitForFunction(()=>{
+      const d=document.querySelector('.chapter-audio-dock'),a=d.querySelector('audio');
+      return d.dataset.currentVerse==='kh01-ch001-v002'&&!a.paused&&a.currentTime>0&&d.querySelector('.chapter-audio-toggle').getAttribute('aria-pressed')==='true';
+    },{timeout:15000});
+    assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.playbackRate),1.5);
+    await feature.click('.chapter-audio-toggle');
+    await feature.waitForSelector('.chapter-audio-toggle[aria-pressed="false"]');
+    assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.paused),true);
+    console.log('PASS: chapter finder, reversible focus mode, real continuous audio and playback speed.');
+  } finally {await feature.close();}
   const probeUrls=[...routes,...additionalRoutes].map(({url})=>url);
   assert.equal(new Set(probeUrls).size,probeUrls.length,'duplicate catalog browser route');
   for(const width of [320, 390, 768, 1024, 1280]){
@@ -200,6 +260,28 @@ try {
       assert.ok(info.nav.includes(url),url+' current nav');
       await page.click('.about-language-switcher summary');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,url+' expanded language selector overflow');
+    }
+  }
+  const missionPath=code=>code==='en'?'/our-mission/':'/'+code+'/our-mission/';
+  const missionData=JSON.parse(await fs.readFile(path.join('redesign','content','mission.json'),'utf8'));
+  for(const width of [320,1280]){
+    await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+    for(const code of aboutCodes){
+      const url=missionPath(code);
+      assert.equal((await page.goto(origin+url,{waitUntil:'load'}))?.status(),200,url);
+      const data=await page.evaluate(()=>({lang:document.documentElement.lang,dir:document.documentElement.dir,
+        title:document.querySelector('.editorial-copy h1').textContent,
+        paragraphs:[...document.querySelectorAll('.editorial-copy p')].map(p=>p.textContent),
+        current:[...document.querySelectorAll('.home-nav a[aria-current=page]')].map(a=>a.pathname),
+        choices:[...document.querySelectorAll('.about-language-switcher a')].map(a=>({code:a.lang,path:a.pathname})),
+        overflow:document.documentElement.scrollWidth>innerWidth+1}));
+      assert.equal(data.lang,code,url);
+      assert.equal(data.dir||'ltr',['ar','ur'].includes(code)?'rtl':'ltr',url);
+      assert.equal(data.paragraphs.length,2,url);
+      assert.ok(data.current.includes(url),url);
+      assert.deepEqual(data.choices,Object.values(aboutCodes).map(code=>({code,path:missionPath(code)})),url);
+      assert.equal(data.overflow,false,url);
+      if(missionData[code]){assert.equal(data.title,missionData[code].title,url);assert.deepEqual(data.paragraphs,missionData[code].paragraphs,url);}
     }
   }
   // Art must load without clipping, including on a narrow RTL edition.

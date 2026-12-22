@@ -215,3 +215,25 @@ html:has(.reader-page){scroll-padding-block-start:var(--reader-sticky-offset,120
   .reader-page .reader-position,.reader-page .reader-toolbar,.reader-page .reader-pagination{display:none!important}
   .reader-page .reader-shell{display:block;width:100%}
 }
+
+/* Local chapter finder: the original directory remains available without JS. */
+.library-page .chapter-search:not([hidden]){margin:20px 0;display:grid;gap:8px;text-align:start}
+.library-page .chapter-search label{font:650 1rem/1.5 var(--sans);color:var(--ink)}
+.library-page .chapter-search input{width:100%;min-height:48px;border:1px solid var(--control-border);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;padding:10px 14px}
+.library-page .chapter-search-status{margin:0;color:var(--sub);font-size:.875rem}
+.library-page .chapter-search-results:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px;list-style:none;padding:0;margin:4px 0}
+.library-page .chapter-search-results a{display:flex;align-items:center;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--surface);text-decoration:none;overflow-wrap:anywhere}
+.library-page .chapter-search-results a:hover{border-color:var(--green)}
+.library-page .chapter-search [hidden],.library-page .crawlable-list[hidden]{display:none!important}
+
+/* Focus is an explicit, reversible display mode, not a different reader. */
+.reader-page .reader-focus-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;min-height:44px;border:1px solid var(--control-border);border-radius:5px;background:var(--surface);color:var(--green);font:600 1.35rem/1 var(--sans)}
+.reader-page .reader-focus-toggle[aria-pressed=true]{background:var(--green);color:var(--surface)}
+.reader-page .reader-position-copy{flex:1}
+.reader-page.reader-focus .sacred-masthead{display:none}
+.reader-page.reader-focus .reader-shell{display:flex;width:min(100%,800px);margin-inline:auto;padding-top:0}
+.reader-page.reader-focus .reader-options-toggle{display:block}
+.reader-page.reader-focus .reader-toolbar:not(.options-open){display:none}
+.reader-page.reader-focus .reader-toolbar.options-open{position:fixed;z-index:14;inset-block-start:var(--reader-sticky-offset,60px);inset-inline:max(12px,calc((100vw - 650px)/2));width:auto;max-height:calc(100dvh - var(--reader-sticky-offset,60px) - 12px);overflow:auto;box-shadow:0 12px 30px #182e2926;border:1px solid var(--control-border);border-radius:8px;background:var(--surface);padding:14px;display:grid;gap:12px}
+.reader-page.reader-focus .sacred-grid{display:none}
+@media(max-width:760px){.reader-page .reader-options-toggle{max-width:39%;flex-shrink:0}}

@@ -11,6 +11,8 @@ import khanda_downloads
 import watercolor
 import sacred_theme
 import about_pages
+import mission_pages
+import chapter_search
 from khanda_art import image as khanda_image
 
 site = Path(__file__).resolve().parents[1]
@@ -20,6 +22,7 @@ assets = '/redesign-assets/'
 origin = 'https://mudgalapurana.com'
 book = '/kn/mudgala-purana/'
 counts = (54, 74, 51, 52, 45, 45, 16, 50, 41)
+chapter_search.INDEXES['kn'] = [(k,c) for k,n in enumerate(counts,1) for c in range(1,n+1)]
 pdf = 'mudgala-purana-nine-khandas-kannada.pdf'
 preview = os.environ.get('VERCEL_ENV') != 'production'
 digits = str.maketrans('0123456789', '೦೧೨೩೪೫೬೭೮೯')
@@ -248,8 +251,6 @@ for path in private.parent.glob('review.*'):
     if path.is_file():path.unlink()
 home=adapt(read('index.html'),'index.html')
 home=home.replace('id="language-list"',f'id="language-list" data-khanda-counts="{" ".join(map(str,counts))}"',1)
-editorial('mission.html','/our-mission/','/kn/our-mission/')
-editorial('kn/mission.html','/kn/our-mission/','/our-mission/')
 en=adapt(read('about.html'),'about.html')
 kn_shell=adapt(read('kn/about.html'),'kn/about.html')
 edition=adapt(read('kn/index.html'),'kn/index.html')
@@ -283,6 +284,8 @@ shutil.copyfile(site / 'docs/content-api.openapi.json', out / 'api/v1/openapi.js
 # Only source-pinned, complete translations receive discovery links.
 localized_editions=translated_editions.load(out,site/'redesign'/'content'/'editions')
 about_pages.READERS = {'kn': chapter(1,1), **{code:translated_editions.paths(code,*min(items))[0] for code,items in localized_editions.items() if items}}
+chapter_search.INDEXES.update({code:sorted(items) for code,items in localized_editions.items()})
+mission_routes = mission_pages.build(site,origin,preview,read,adapt,write,sacred_theme.label)
 about_routes = about_pages.build(site,origin,preview,read,adapt,write,sacred_theme.label)
 # Offer listening in the selected edition only if that chapter and its shared audio are published.
 audio_editions=translated_editions.audio_allowlist(site/'redesign/translated-audio.json')
@@ -310,6 +313,8 @@ for k,n in enumerate(counts,1):
 assert len(routes)==len(set(routes))==445
 routes.extend(about_routes)
 assert len(routes)==len(set(routes))==467
+routes.extend(r for r in mission_routes if r not in routes)
+assert len(routes)==len(set(routes))==487
 routes.extend(translated_editions.render(out,localized_editions,adapt(read("kn/index.html"),"kn/index.html"),kn_shell,section_over,write,make_reader))
 assert all(file(r).is_file() for r in routes)
 # Declare only real, reciprocal variants of an edition or exact chapter.
@@ -382,7 +387,7 @@ class Audit(HTMLParser):
             if k in a:self.refs.append(a[k])
 aliases={r:Audit(file(r).read_text()) for r in routes}
 for route,audit in aliases.items():
-    assert audit.h1==1 and audit.page_lang in ({'kn',*translated_editions.CONFIG} | (set(about_pages.NAMES) if about_pages.is_about(route) else set())) and audit.noindex==preview, route
+    assert audit.h1==1 and audit.page_lang in ({'kn',*translated_editions.CONFIG} | (set(about_pages.NAMES) if about_pages.is_about(route) or mission_pages.is_mission(route) else set())) and audit.noindex==preview, route
     for link in audit.refs:
         url=urlsplit(urljoin(origin+route,link))
         if url.netloc!=urlsplit(origin).netloc:continue

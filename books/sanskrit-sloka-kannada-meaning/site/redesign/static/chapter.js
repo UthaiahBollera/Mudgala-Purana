@@ -20,15 +20,27 @@
   const script=document.querySelector('#shloka-script');
   let scriptValue=prefs.script==='deva'?'deva':'latin';
   const toolbar=document.querySelector('#reader-options'), toggle=document.querySelector('.reader-options-toggle');
+  const focusToggle=document.querySelector('.reader-focus-toggle');
   function rememberSettings(){try{localStorage.setItem(prefsKey,JSON.stringify({scale,mode,script:scriptValue}));}catch{}}
   function openOptions(open){
     if(!toolbar||!toggle)return;
     toolbar.classList.toggle('options-open',open);
     toggle.setAttribute('aria-expanded',String(open));
   }
+  function setFocus(on){
+    const verse=visibleVerse(), scrolled=scrollPosition()>headerOffset()+100;
+    openOptions(false);
+    document.body.classList.toggle('reader-focus',on);
+    focusToggle.setAttribute('aria-pressed',String(on));
+    updateStickyOffset();
+    if(scrolled&&verse)align(verse);
+    queueSave();
+  }
+  focusToggle?.addEventListener('click',()=>setFocus(!document.body.classList.contains('reader-focus')));
   toggle?.addEventListener('click',()=>openOptions(toggle.getAttribute('aria-expanded')!=='true'));
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&toggle?.getAttribute('aria-expanded')==='true'){openOptions(false);toggle.focus();}
+    else if(event.key==='Escape'&&document.body.classList.contains('reader-focus')){setFocus(false);focusToggle.focus({preventScroll:true});}
   });
   document.addEventListener('pointerdown',event=>{
     if(toggle?.getAttribute('aria-expanded')==='true'&&!toolbar.contains(event.target)&&!toggle.contains(event.target))openOptions(false);
@@ -71,8 +83,8 @@
     }
     return (anchors[lo]||anchors.at(-1))?.id||'';
   }
-  function savePosition(){
-    const verse=visibleVerse();
+  function savePosition(preferred){
+    const verse=typeof preferred==='string'&&locate(preferred)&&readingEdition.versePattern.test(preferred)?preferred:visibleVerse();
     if(verse){
       if(!listening)readingEdition.save(code,location.pathname,verse);
       const n=Number(verse.match(/v(\d+)$/)?.[1]);
@@ -173,9 +185,9 @@
     if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     const hash=link.getAttribute('href');
     if(!locate(hash.slice(1)))return;
-    e.preventDefault();history.pushState(null,'',hash);align(hash.slice(1),e.detail===0);
+    e.preventDefault();history.pushState(null,'',hash);align(hash.slice(1),e.detail===0);savePosition(hash.slice(1));
   });
-  window.addEventListener('hashchange',()=>align(anchor()));
+  window.addEventListener('hashchange',()=>{align(anchor());savePosition(anchor());});
   modeButtons.forEach(button=>button.addEventListener('click',()=>{
     if(button.dataset.mode===mode)return;
     const top=scrollPosition(),verse=visibleVerse();mode=button.dataset.mode;rememberSettings();
@@ -208,7 +220,7 @@
       option.value=v.id;option.textContent=verseLabel+' '+number(n);jump.append(option);
       if(grid){const a=document.createElement('a');a.href='#'+v.id;a.textContent=number(n);a.setAttribute('aria-label',verseLabel+' '+number(n));grid.append(a);}
     }
-    const go=id=>{if(locate(id)){history.pushState(null,'','#'+id);openOptions(false);align(id);savePosition();if(toggle&&getComputedStyle(toggle).display!=='none')toggle.focus({preventScroll:true});}};
+    const go=id=>{if(locate(id)){history.pushState(null,'','#'+id);openOptions(false);align(id);savePosition(id);if(toggle&&getComputedStyle(toggle).display!=='none')toggle.focus({preventScroll:true});}};
     jump.addEventListener('change',()=>go(jump.value));
     grid?.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&!e.ctrlKey&&!e.metaKey){e.preventDefault();go(a.hash.slice(1));}});
   }
@@ -221,5 +233,5 @@
   pane.addEventListener('scroll',queueSave,{passive:true});
   window.addEventListener('scroll',()=>{if(pageScroll())queueSave();},{passive:true});
   window.addEventListener('pagehide',savePosition);
-  requestAnimationFrame(()=>{if(anchor())align(anchor());queueSave();});
+  requestAnimationFrame(()=>{if(anchor()){align(anchor());savePosition(anchor());}else queueSave();});
 })();

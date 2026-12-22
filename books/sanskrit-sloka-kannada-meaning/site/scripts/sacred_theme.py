@@ -3,6 +3,8 @@ import re
 from html import escape
 import edition_ui
 import about_pages
+import mission_pages
+import chapter_search
 from khanda_downloads import NAMES
 
 ASSETS='/redesign-assets/'
@@ -14,7 +16,7 @@ def label(lang, kn, en):
 def theme_header(s, route, lang, reader):
     # Retain existing dynamic data hooks, locale links, and the original Ganesha logo.
     root=route.startswith('/'+lang+'/mudgala-purana/')
-    localized_about=about_pages.is_about(route)
+    localized_about=about_pages.is_about(route) or mission_pages.is_mission(route)
     has_reader=lang in about_pages.READERS
     base=f'/{lang}/mudgala-purana/' if root or (localized_about and has_reader) else '/kn/mudgala-purana/'
     brand='ಮುದ್ಗಲ ಪುರಾಣ' if lang=='kn' else 'Mudgala Purana'
@@ -27,7 +29,7 @@ def theme_header(s, route, lang, reader):
            ('/#languages','ಭಾಷೆಗಳು','Languages',' id="reader-languages"' if reader else ''),
            ('/downloads/','ಡೌನ್‌ಲೋಡ್‌ಗಳು','Downloads',''),('/buy/','ಖರೀದಿ','Buy',''),
            (about_pages.route(lang),'ಪುರಾಣದ ಕುರಿತು','About the Purana',''),
-           ('/kn/our-mission/' if lang=='kn' else '/our-mission/','ನಮ್ಮ ಧ್ಯೇಯ','Our Mission','')]
+           (mission_pages.link(lang),'ನಮ್ಮ ಧ್ಯೇಯ','Our Mission','')]
     read=about_pages.READERS[lang] if localized_about and has_reader else '/#languages' if route=='/' or not root else ('#main' if reader else base+'khanda-1/1/')
     def nav(mobile=False):
         vals=[]
@@ -49,7 +51,7 @@ def theme_header(s, route, lang, reader):
 
 def foot(s,lang,route):
     if route.startswith('/sanskrit-kannada/'):return s
-    footer='<footer class="home-footer"><div><a class="brand-footer" href="/">Mudgala Purana</a><p>A free digital scripture library.</p></div><nav aria-label="Footer navigation">'+''.join(f'<a href="{p}">{escape(label(lang,k,e))}</a>' for p,k,e in [('/#languages','ಭಾಷೆಗಳು','Languages'),('/downloads/','ಡೌನ್‌ಲೋಡ್‌ಗಳು','Downloads'),('/buy/','ಖರೀದಿ','Buy'),(about_pages.route(lang),'ಪುರಾಣದ ಕುರಿತು','About the Purana'),('/kn/our-mission/' if lang=='kn' else '/our-mission/','ನಮ್ಮ ಧ್ಯೇಯ','Our Mission')])+'</nav></footer>'
+    footer='<footer class="home-footer"><div><a class="brand-footer" href="/">Mudgala Purana</a><p>A free digital scripture library.</p></div><nav aria-label="Footer navigation">'+''.join(f'<a href="{p}">{escape(label(lang,k,e))}</a>' for p,k,e in [('/#languages','ಭಾಷೆಗಳು','Languages'),('/downloads/','ಡೌನ್‌ಲೋಡ್‌ಗಳು','Downloads'),('/buy/','ಖರೀದಿ','Buy'),(about_pages.route(lang),'ಪುರಾಣದ ಕುರಿತು','About the Purana'),(mission_pages.link(lang),'ನಮ್ಮ ಧ್ಯೇಯ','Our Mission')])+'</nav></footer>'
     if re.search(r'<footer class="wrap bottom"',s):s=re.sub(r'<footer class="wrap bottom".*?</footer>',lambda _:footer,s,flags=re.S,count=1)
     else:s=s.replace('</body>',footer+'</body>',1)
     return s
@@ -83,6 +85,7 @@ def page(s,route,lang):
         volume=re.search(r'khanda-([1-9])/$',route)
         if volume:
             s=re.sub(r'(<h1>[^<]+)(</h1>)',lambda m:m[1]+' · <bdi>'+escape(names[int(volume[1])-1])+'</bdi>'+m[2],s,count=1)
+        s=chapter_search.attach(s,route,lang,names)
     s=re.sub(r'(<section class="edition-hero">.*?)(<img [^>]+>)(\s*</section>)',
              lambda m:m[1]+'<figure class="hero-art"><img src="/redesign-assets/sacred-ganesha.webp" srcset="/redesign-assets/sacred-ganesha-480.webp 480w, /redesign-assets/sacred-ganesha-768.webp 768w, /redesign-assets/sacred-ganesha.webp 1200w" sizes="(max-width: 760px) 100vw, 560px" alt="Shri Ganesha watercolor"></figure>'+m[3],s,count=1,flags=re.S)
     if re.fullmatch(r'/([a-z]{2,3})/mudgala-purana/',route):
@@ -120,7 +123,9 @@ def reader_page(s,route,lang):
         lambda m:'<div class="reader-position" hidden><div class="reader-position-copy">'+m[1]+'</div><button type="button" class="reader-options-toggle" aria-expanded="false" aria-controls="reader-options">'+options+' <span aria-hidden="true">⌄</span></button></div>', s, count=1, flags=re.S)
     position=re.search(r'<div class="reader-position" hidden>.*?</button></div>',s,re.S)
     if position:
-        bar=position[0]
+        focus=escape(chapter_search.FOCUS.get(lang,chapter_search.FOCUS['en']),quote=True)
+        button=f'<button type="button" class="reader-focus-toggle" aria-pressed="false" aria-label="{focus}" title="{focus}"><span aria-hidden="true">⛶</span></button>'
+        bar=position[0].replace('<button type="button" class="reader-options-toggle"',button+'<button type="button" class="reader-options-toggle"')
         s=s[:position.start()]+s[position.end():]
         s=s.replace('<div id="reader-options"',bar+'<div id="reader-options"',1)
     # Label the chapter index distinctly from the verse progress.
