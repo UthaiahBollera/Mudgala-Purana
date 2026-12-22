@@ -59,7 +59,8 @@ for i, entry in enumerate(locations):
     assert not re.search(r'<(?:details|script)\b|data-state=|private appendix|saved for review|ಪರಿಶೀಲನಾ ಟಿಪ್ಪಣಿ', html, re.I)
     page = (out / doc['webUrl'].strip('/') / 'index.html').read_text()
     body = re.sub(r'(<section id="ch\d+">)<h2>[^<]*</h2>', r'\1' + re.search(r'<h1 class="chapter-title">.*?</h1>', page)[0], html, count=1)
-    assert body in re.sub(r'<figure class="story-art"[^>]*>.*?</figure>', '', page, flags=re.S)
+    normalized_page = re.sub(r'<div class="chapter-banner sacred-chapter-banner">.*?(<h1 class="chapter-title">.*?</h1>).*?</div></div></div>', r'\1', page, count=1, flags=re.S)
+    assert body in re.sub(r'<figure class="story-art"[^>]*>.*?</figure>', '', normalized_page, flags=re.S)
     assert entry['verseCount'] == sum(v['status']=='text' for v in doc['verses'])
     assert sum('kn' in v['translations'] for v in doc['verses']) == entry['verseCount']
     for v in doc['verses']:
@@ -192,5 +193,5 @@ for k in edition['khandas']:
             assert f'data-after-verse="{row["end"]}"' in page
             assert 'loading="lazy" decoding="async"' in page
 home = (out/'index.html').read_text()
-assert 'watercolor/ganesha-960.webp' in home
-assert 'watercolor/ganesha-480.webp 480w' in home
+assert 'sacred-ganesha.webp' in home
+assert 'sacred-ganesha-480.webp 480w' in home

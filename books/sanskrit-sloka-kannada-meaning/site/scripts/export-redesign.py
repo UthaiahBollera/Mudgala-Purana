@@ -9,6 +9,7 @@ import translated_editions
 import edition_ui
 import khanda_downloads
 import watercolor
+import sacred_theme
 from khanda_art import image as khanda_image
 
 site = Path(__file__).resolve().parents[1]
@@ -61,6 +62,7 @@ def write(route, s):
     if match:
         s = s.replace('class="button download-primary" href=', f'class="button download-primary" data-resume-edition="{match[1]}" href=', 1)
         s = s.replace('</head>', f'<script defer src="{assets}reading-edition.js"></script></head>', 1)
+    s = sacred_theme.apply(s, route)
     if re.search(r'<a class="skip" href="#main">', s):
         s = re.sub(r'<main id="main"(?![^>]*\btabindex=)', '<main id="main" tabindex="-1"', s, count=1)
     target.write_text(s.replace('</head>', robots + canonical + '<link rel="icon" type="image/svg+xml" href="/redesign-assets/ganesha-mark.svg"></head>', 1), encoding='utf-8')

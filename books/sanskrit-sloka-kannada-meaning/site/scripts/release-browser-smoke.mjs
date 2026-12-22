@@ -255,17 +255,17 @@ try {
     const pane=document.querySelector('#reader-scroll'),bar=document.querySelector('.reader-position');
     const b=bar.getBoundingClientRect(),v=document.getElementById(id).getBoundingClientRect();
     return getComputedStyle(pane).overflowY==='visible' && getComputedStyle(bar).position==='sticky' &&
-      b.top>=-2 && b.top<=2 && v.top>=b.bottom-2 && v.top<innerHeight &&
+      Math.abs(b.top-(document.querySelector('.sacred-masthead')?.offsetHeight||0))<=2 && v.top>=b.bottom-2 && v.top<innerHeight &&
       b.height<90 && pane.scrollTop===0 && window.scrollY>0 && !!bar.querySelector('.reader-position-verse').textContent;
   },{timeout:6000},firstVerse);
   await page.evaluate(()=>window.scrollBy(0,500));
   await page.waitForFunction(()=>{
     const bar=document.querySelector('.reader-position').getBoundingClientRect();
-    return Math.abs(bar.top)<2 && window.scrollY>500;
+    return Math.abs(bar.top-(document.querySelector('.sacred-masthead')?.offsetHeight||0))<2 && window.scrollY>500;
   });
   await page.setViewport({width:390,height:620,isMobile:true,hasTouch:true});
   assert.equal(await page.$eval('#reader-scroll',e=>getComputedStyle(e).overflowY),'visible');
-  assert.ok(await page.$eval('.reader-position',e=>Math.abs(e.getBoundingClientRect().top)<2));
+  assert.ok(await page.$eval('.reader-position',e=>Math.abs(e.getBoundingClientRect().top-(document.querySelector('.sacred-masthead')?.offsetHeight||0))<2));
   // A short landscape or zoomed viewport still needs a readable chapter.
   await page.setViewport({width:390,height:250,isMobile:true,hasTouch:true});
   const readerURL=origin+read.url;
