@@ -13,6 +13,8 @@
   const chapterPosition=position?.querySelector('.reader-position-chapter');
   const versePosition=position?.querySelector('.reader-position-verse');
   let scale=1,mode='grouped',anchors=[],saveTimer;
+  const jump=document.querySelector('#sacred-jump'),grid=document.querySelector('.sacred-grid');
+  const guide=document.querySelector('.sacred-progress'),fill=document.querySelector('.sacred-progress-fill');
   function anchor(){
     const hash=location.hash.slice(1), old=/^v-(\d+)\.(\d+)\.(\d+)$/.exec(hash);
     return old?'kh'+old[1].padStart(2,'0')+'-ch'+old[2].padStart(3,'0')+'-v'+old[3].padStart(3,'0'):hash;
@@ -21,9 +23,12 @@
   const pageScroll=()=>getComputedStyle(pane).overflowY==='visible';
   const scrollPosition=()=>pageScroll()?window.scrollY:pane.scrollTop;
   function setScroll(y){(pageScroll()?window:pane).scrollTo({top:y,behavior:"instant"});}
-  function readingTop(){return pageScroll()?(position?.offsetHeight||0):pane.getBoundingClientRect().top;}
+  const header=document.querySelector('.sacred-masthead');
+  const headerOffset=()=>pageScroll()&&header&&getComputedStyle(header).position==='sticky'?header.offsetHeight:0;
+  function readingTop(){return pageScroll()?headerOffset()+(position?.offsetHeight||0):pane.getBoundingClientRect().top;}
   function updateStickyOffset(){
-    document.documentElement.style.setProperty('--reader-sticky-offset', (position?.offsetHeight||0)+'px');
+    document.documentElement.style.setProperty('--reader-sticky-offset', (headerOffset()+(position?.offsetHeight||0))+'px');
+    document.documentElement.style.setProperty('--sacred-header-offset',headerOffset()+'px');
   }
   function align(id,focus=false){
     const x=locate(id);if(!x)return;
@@ -52,6 +57,10 @@
       if(!listening)readingEdition.save(code,location.pathname,verse);
       const n=Number(verse.match(/v(\d+)$/)?.[1]);
       if(versePosition && n)versePosition.textContent=verseLabel+' '+number(n);
+      if(jump)jump.value=verse;
+      if(guide){guide.textContent=number(n)+' / '+number(anchors.length);}
+      if(fill)fill.style.width=(100*(anchors.findIndex(a=>a.id===verse)+1)/Math.max(anchors.length,1))+'%';
+      if(grid)for(const a of grid.children)a.setAttribute('aria-current',String(a.hash==='#'+verse));
     }
   }
   function queueSave(){
@@ -62,11 +71,7 @@
     const url=new URL('/',location.href);url.hash='languages';url.searchParams.set('k',k);url.searchParams.set('c',c);
     if(listening)url.searchParams.set('listen','1');
     // Retain a linked verse, or the first verse currently in the reading pane.
-    let verse=anchor();
-    if(!readingEdition.versePattern.test(verse)){
-      const top=readingTop();
-      verse=[...content.querySelectorAll('[id]')].find(el=>readingEdition.versePattern.test(el.id)&&el.getBoundingClientRect().bottom>top+10)?.id||'';
-    }
+    const verse=visibleVerse()||anchor();
     if(verse)url.searchParams.set('verse',verse);return url.href;
   }
   function render(){
@@ -120,6 +125,7 @@
     else if(!listening)readingEdition.remember(choice);
   });
   languageLink.addEventListener('click',()=>{languageLink.href=languagePath();});
+  document.querySelectorAll('[data-reader-languages]').forEach(link=>link.addEventListener('click',()=>{link.href=languagePath();}));
   content.addEventListener('click',e=>{
     const link=e.target.closest('a[href^="#"]');
     if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
@@ -140,6 +146,16 @@
   if(!listening)readingEdition.remember(code);
   document.body.classList.remove('no-enhancements');
   render();
+  if(jump){
+    for(const v of anchors){
+      const n=+v.id.match(/v(\d+)$/)[1], option=document.createElement('option');
+      option.value=v.id;option.textContent=verseLabel+' '+number(n);jump.append(option);
+      if(grid){const a=document.createElement('a');a.href='#'+v.id;a.textContent=number(n);a.setAttribute('aria-label',verseLabel+' '+number(n));grid.append(a);}
+    }
+    const go=id=>{if(locate(id)){history.pushState(null,'','#'+id);align(id);savePosition();}};
+    jump.addEventListener('change',()=>go(jump.value));
+    grid?.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&!e.ctrlKey&&!e.metaKey){e.preventDefault();go(a.hash.slice(1));}});
+  }
   if(position && chapterPosition){
     chapterPosition.textContent=content.querySelector('.chapter-title')?.textContent||'';
     position.hidden=false;

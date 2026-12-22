@@ -2,6 +2,7 @@
 from pathlib import Path
 import html
 import json
+import os
 import re
 import runpy
 from html.parser import HTMLParser
@@ -12,6 +13,7 @@ manifest, chapters = module['load_review']()
 site = HERE.parent
 out = site / 'out'
 root = '/kn/mudgala-purana/review/'
+base_path = '/Mudgala-Purana/sanskrit-kannada' if os.environ.get('MUDGALA_PAGES_PREVIEW') == '1' else ''
 
 class Page(HTMLParser):
     def __init__(self, text):
@@ -50,7 +52,8 @@ for c in chapters:
     for link in page.links:
         if link.startswith('#'): assert link[1:] in page.ids
         elif link.startswith('/'):
-            target = out / link.lstrip('/')
+            route = link.removeprefix(base_path) if base_path and link.startswith(base_path + '/') else link
+            target = out / route.lstrip('/')
             assert (target / 'index.html').exists() if link.endswith('/') else target.exists(), link
 assert len(all_ids) == len(set(all_ids)) == 16734
 index = (out / root.lstrip('/') / 'index.html').read_text()
