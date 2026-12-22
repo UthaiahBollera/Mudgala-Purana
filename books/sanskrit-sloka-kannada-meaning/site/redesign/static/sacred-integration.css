@@ -92,3 +92,6 @@ body.library,body.reader-page{background:var(--canvas);color:var(--text)}
 
 /* WCAG: inline verse links must be distinguishable from surrounding text without color. */
 .reader-page .reader-content a.num{color:var(--green);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+
+/* The absolutely positioned home painting needs a full-width flex/grid item. */
+.sacred-home .hero-art.library-art{align-self:stretch;width:100%;min-width:0}
