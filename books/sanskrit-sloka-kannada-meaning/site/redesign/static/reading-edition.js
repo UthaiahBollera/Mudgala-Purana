@@ -27,7 +27,7 @@ window.readingEdition=(()=>{
   document.querySelectorAll('a[data-edition][data-edition-page]').forEach(a=>{
     const code=a.dataset.edition;
     if(code!=='kn'&&/^[a-z]{2,3}$/.test(code)&&a.dataset.editionPage==='/'+code+'/mudgala-purana/')
-      editions.set(code,{code,path:a.dataset.editionPage,chapters:new Set((a.dataset.publishedChapters||'').split(' '))});
+      editions.set(code,{code,path:a.getAttribute('href'),chapters:new Set((a.dataset.publishedChapters||'').split(' '))});
   });
   function choose(code){return editions.get(code)||editions.get(read(key))||null;}
   function remember(code){if(/^[a-z]{2,3}$/.test(code))write(key,code);}
@@ -47,7 +47,7 @@ window.readingEdition=(()=>{
     return out.href;
   }
   function url(edition,context){
-    return passage(edition,context)||new URL(edition.path,document.baseURI).href;
+    return passage(edition,context)||new URL(context?'/'+edition.code+'/mudgala-purana/chapters/':edition.path,document.baseURI).href;
   }
   document.querySelectorAll('[data-resume-edition]').forEach(a=>{
     const code=a.dataset.resumeEdition,target=resume(code);

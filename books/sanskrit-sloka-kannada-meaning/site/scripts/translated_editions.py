@@ -219,8 +219,9 @@ def home_cards(page, editions, total_chapters):
     for code, chapters in editions.items():
         available = ' '.join(f'{k}.{c}' for k,c in sorted(chapters))
         coverage = f'{len(chapters)} of {total_chapters} chapters'
+        first = paths(code,*min(chapters))[0]
         pat=rf'(<li data-lang="[^"]+" data-available=")false("><div class="lang-cell">)(<span class="lang-name"><span class="native" lang="{code}"[^>]*>[^<]+</span>.*?</span>)<span class="lang-state">Not yet available</span></div></li>'
-        page,n = re.subn(pat,lambda m:m[1]+f'true"><a class="lang-cell available" data-edition="{code}" data-edition-page="{paths(code)[0]}" data-published-chapters="{available}" href="{paths(code)[0]}">'+m[3]+f'<span class="lang-state"><span data-language-action>View edition</span><small class="language-coverage">{coverage}</small></span></a></li>',page)
+        page,n = re.subn(pat,lambda m:m[1]+f'true"><a class="lang-cell available" data-edition="{code}" data-edition-page="{paths(code)[0]}" data-published-chapters="{available}" href="{first}">'+m[3]+f'<span class="lang-state"><span data-language-action>Read online</span><small class="language-coverage">{coverage}</small></span></a></li>',page)
         assert n==1,(code,'missing language card')
     # Keep published editions discoverable with or without JavaScript.
     pattern=r'(<ul class="lang-list" id="language-list"[^>]*>)(.*?)</ul>'

@@ -24,7 +24,7 @@ def theme_header(s, route, lang, reader):
            ('/downloads/','ಡೌನ್‌ಲೋಡ್‌ಗಳು','Downloads',''),('/buy/','ಖರೀದಿ','Buy',''),
            ('/kn/about-the-purana/' if lang=='kn' else '/about-the-purana/','ಪುರಾಣದ ಕುರಿತು','About the Purana',''),
            ('/kn/our-mission/' if lang=='kn' else '/our-mission/','ನಮ್ಮ ಧ್ಯೇಯ','Our Mission','')]
-    read='/#languages' if route=='/' or not root else base
+    read='/#languages' if route=='/' or not root else (route if reader else base+'khanda-1/1/')
     def nav(mobile=False):
         vals=[]
         for dest,kn,en,hook in links:

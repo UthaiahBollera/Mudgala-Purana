@@ -43,6 +43,7 @@ try {
     .map(url=>({url,selector:'main',lang:'en'}));
   const allTranslations=process.env.CHECK_ALL_TRANSLATED_CHAPTERS==='1';
   const additionalRoutes=[];
+  const firstChapterByEdition={};
   const readApi=async url=>JSON.parse(await fs.readFile(path.join(root,url),'utf8'));
   async function readerProbe(entry, lang) {
     const chapter=await readApi(entry.apiUrl);
@@ -55,6 +56,7 @@ try {
     assert.ok(info.khandas.length, edition.code);
     const firstVolume=await readApi(info.khandas[0].apiUrl);
     const first=firstVolume.chapters[0];
+    firstChapterByEdition[edition.code]=first.webUrl;
     routes.push({url:edition.webUrl,selector:'main',lang:edition.code});
     routes.push(await readerProbe(first,edition.code));
     if(!allTranslations||edition.code==='kn') continue;
@@ -66,6 +68,11 @@ try {
       }
     }
   }
+  // Language selection should open a readable chapter even without JavaScript.
+  await page.setJavaScriptEnabled(false);
+  await page.goto(origin+'/',{waitUntil:'load'});
+  assert.deepEqual(await page.$eval('#language-list a[data-edition]',links=>Object.fromEntries(links.map(a=>[a.dataset.edition,a.pathname]))),firstChapterByEdition);
+  await page.setJavaScriptEnabled(true);
   const probeUrls=[...routes,...additionalRoutes].map(({url})=>url);
   assert.equal(new Set(probeUrls).size,probeUrls.length,'duplicate catalog browser route');
   for(const width of [320, 390, 768, 1024, 1280]){
@@ -235,7 +242,7 @@ try {
 
   await page.goto(origin+'/?k=3&c=1&verse=kh03-ch001-v001#languages',{waitUntil:'load'});
   assert.match(await page.$eval(card,el=>el.textContent),/Chapter not available/);
-  assert.equal(await page.$eval(card,el=>el.pathname),'/fr/mudgala-purana/');
+  assert.equal(await page.$eval(card,el=>el.pathname),'/fr/mudgala-purana/chapters/');
   assert.equal(await page.$eval(card,el=>el.hash),'');
   // A known verse deep-link should not jump back after the reader changes layout.
   await page.setViewport({width:1280,height:840});
@@ -458,9 +465,14 @@ try {
       await page.evaluate(()=>localStorage.removeItem('mudgala.reading-position.v1'));
       await page.type(search,'English');
       await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('a[data-edition="en"]')]);
-      assert.equal(new URL(page.url()).pathname,'/en/mudgala-purana/');
-      await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('[data-resume-edition]')]);
       assert.equal(new URL(page.url()).pathname,english);
+      await page.goto(origin+'/en/mudgala-purana/khanda-1/1/#kh01-ch001-v004',{waitUntil:'load'});
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mudgala.reading-position.v1')||'{}').en?.anchor==='kh01-ch001-v004');
+      await page.goto(origin+'/',{waitUntil:'load'});
+      assert.match(await page.$eval('a[data-edition="en"]',e=>e.textContent),/Continue reading/);
+      await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('a[data-edition="en"]')]);
+      assert.equal(new URL(page.url()).pathname,english);
+      assert.equal(new URL(page.url()).hash,'#kh01-ch001-v004');
     }
     for(const [url,language] of [[english,'en'],[knFirst,'kn']]){
       await page.goto(origin+url,{waitUntil:'load'});

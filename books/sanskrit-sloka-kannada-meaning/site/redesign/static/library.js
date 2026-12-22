@@ -24,7 +24,7 @@ field.addEventListener('input',render);
 field.form.addEventListener('submit',e=>{e.preventDefault();render();});
 render();
 
-// A language visit from the reader carries its passage back to the edition.
+// Open the exact passage, saved position, or first available chapter directly.
 const context=new URL(location.href).searchParams;
 const chosen=readingEdition.choose(context.get('lang'));
 const passage=context.has('k')&&context.has('c')?context:null;
@@ -32,10 +32,11 @@ document.querySelectorAll('[data-edition]').forEach(link=>{
   const edition=readingEdition.choose(link.dataset.edition);
   if(!edition || edition.code!==link.dataset.edition)return;
   const exact=passage&&readingEdition.passage(edition,passage);
-  link.href=exact||new URL(link.dataset.editionPage,document.baseURI).href;
+  const saved=passage?null:readingEdition.resume(edition.code);
+  link.href=exact||saved||readingEdition.url(edition,passage);
   const hint=link.querySelector('[data-language-action]');
-  if(passage&&hint)hint.textContent=exact?'Read this passage':'Chapter not available';
-  if(passage&&!exact&&hint)hint.title='Open the edition to see its available chapters';
+  if(hint)hint.textContent=passage?(exact?'Read this passage':'Chapter not available'):(saved?'Continue reading':'Read online');
+  if(passage&&!exact&&hint)hint.title='Browse available chapters';
   link.addEventListener('click',()=>{
     if(passage?.get('listen')!=='1')readingEdition.remember(edition.code);
   });
