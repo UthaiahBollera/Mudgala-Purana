@@ -46,7 +46,7 @@ jobs:
       - name: Build compatibility reader for legacy browser tests
         run: MUDGALA_PAGES_PREVIEW=1 npm run build
       - name: Browser reader controls and responsive smoke checks
-        run: npm run test:browser
+        run: MUDGALA_PAGES_PREVIEW=1 npm run test:browser
         env:
           CHROME_EXECUTABLE: /usr/bin/google-chrome
       - name: Stage validated Pages compatibility artifact
