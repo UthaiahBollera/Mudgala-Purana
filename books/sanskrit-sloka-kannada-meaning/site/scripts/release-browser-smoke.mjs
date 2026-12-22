@@ -360,21 +360,31 @@ try {
     assert.equal(await consent.evaluate(()=>window.analyticsAttempts),0,'declined file click emitted analytics');
     collecting=true;
     await chooseDownloadConsent('1');
-    const waitEvent=async count=>{
-      for(let i=0;i<100&&analytics.length<count;i++) await new Promise(resolve=>setTimeout(resolve,50));
-      assert.equal(analytics.length,count,'expected exactly one event per action');
+    const waitForEvents=async expected=>{
+      for(let i=0;i<100&&analytics.length<expected.length;i++) await new Promise(resolve=>setTimeout(resolve,50));
+      // Transport may reorder independent page metrics. Require the exact event
+      // multiset and also count attempts that never reach a validated payload.
+      assert.deepEqual(analytics.map(event=>event?.name).sort(),[...expected].sort(),'unexpected analytics events');
+      assert.equal(await consent.evaluate(()=>window.analyticsAttempts),expected.length,'unexpected analytics attempt count');
     };
-    await waitEvent(1);
-    assert.equal(analytics[0]?.name,'page_view');
-    let n=1;
+    const expected=['page_view','page_load_timing'];
+    await waitForEvents(expected);
+    const timing=analytics.find(event=>event?.name==='page_load_timing');
+    assert.match(timing.params.mp_metric,/^(under_1s|1_to_3s|3_to_10s|over_10s)$/);
+    const waitFileEvent=async action=>{
+      const name=action==='view'?'pdf_view':'file_download';
+      const offset=expected.length;
+      expected.push(name);
+      await waitForEvents(expected);
+      assert.equal(analytics[offset]?.name,name,'unexpected event for file action '+action);
+      return analytics[offset];
+    };
     for(let scope=1;scope<=9;scope++) {
       for(const [i,[format,action]] of [['pdf','view'],['pdf','download'],['epub','download']].entries()) {
         const sel='li:nth-child('+scope+') a:nth-of-type('+(i+1)+')';
         await clickDownload(sel);
-        await waitEvent(++n);
-        const event=analytics.at(-1);
+        const event=await waitFileEvent(action);
         const filename='mudgala-purana-khanda-'+scope+'-illustrated.'+format;
-        assert.equal(event?.name,'file_download');
         const {mp_action,mp_file_scope,file_extension,file_name,link_url}=event.params;
         assert.deepEqual([mp_action,mp_file_scope,file_extension,file_name,link_url],
           [action,String(scope),format,filename,publicOrigin+'/book/'+filename]);
@@ -385,15 +395,19 @@ try {
       ['mudgala-purana-nine-khandas-kannada.pdf','pdf','download','[download]'],
       ['mudgala-purana.epub','epub','download','']]) {
       await consent.click('main a.download-link[href="/book/'+filename+'"]'+selectorSuffix);
-      await waitEvent(++n);
-      const {name,params}=analytics.at(-1);
-      assert.deepEqual([name,params.mp_action,params.mp_file_scope,params.file_extension,params.file_name,params.link_url],
-        ['file_download',action,'full',format,filename,publicOrigin+'/book/'+filename]);
+      const {params}=await waitFileEvent(action);
+      assert.deepEqual([params.mp_action,params.mp_file_scope,params.file_extension,params.file_name,params.link_url],
+        [action,'full',format,filename,publicOrigin+'/book/'+filename]);
     }
+    await waitForEvents(expected);
+    const beforeRevoke=await consent.evaluate(()=>window.analyticsAttempts);
     await chooseDownloadConsent('0');
     collecting=false;
     for(const sel of selectors) await clickDownload(sel);
-    assert.equal(await consent.evaluate(()=>window.analyticsAttempts),31,'revoked file click emitted analytics');
+    assert.equal(await consent.evaluate(()=>window.analyticsAttempts),beforeRevoke,'revoked file click emitted analytics');
+    const counts=Object.fromEntries([...new Set(expected)].map(name=>
+      [name,analytics.filter(event=>event?.name===name).length]));
+    console.log('PASS: downloads consent event counts',counts);
   }
   assert.deepEqual(unexpected,[],'reject must not emit analytics');
   await consent.close();
