@@ -232,6 +232,10 @@ try {
       assert.ok(details.every(Boolean),url+' artwork should load within viewport');
     }
   }
+  const openReadingOptions=async()=>{
+    const state=await page.$eval('.reader-options-toggle',e=>({visible:!!e.getClientRects().length,open:e.getAttribute('aria-expanded')==='true'}));
+    if(state.visible&&!state.open)await page.click('.reader-options-toggle');
+  };
   // The first tab stop must be the skip link and keyboard must operate zoom.
   const read=routes.find(x=>x.lang==='hi'&&x.script)||routes.find(x=>x.lang==='kn'&&x.script);
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
@@ -239,6 +243,7 @@ try {
   await page.goto(origin+read.url,{waitUntil:'load'});
   await page.keyboard.press('Tab');
   assert.equal(await page.$eval(':focus',e=>e.getAttribute('href')),'#main');
+  await openReadingOptions();
   await page.focus('#larger');
   await page.keyboard.press('Enter');
   await page.waitForFunction(()=>document.querySelector('#reader-scroll').style.getPropertyValue('--reading-scale')==='1.1');
@@ -299,6 +304,7 @@ try {
   // Listening remains separate from bookmarks after switching editions.
   await page.goto(origin+knFirst+'?listen=1#'+wanted,{waitUntil:'load'});
   await page.waitForFunction(id=>document.querySelector('.reader-position-verse')?.textContent.trim().endsWith('೪'),{timeout:5000},wanted);
+  await openReadingOptions();
   await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.select('#reading-language','fr')]);
   assert.equal(new URL(page.url()).pathname,frFirst);
   assert.equal(new URL(page.url()).search,'?listen=1');
@@ -308,8 +314,10 @@ try {
   await page.click('#'+wanted+' .verse-audio-play');
   assert.equal((await requested).ok(),true);
   await page.waitForSelector('#'+wanted+' .verse-audio-play[aria-pressed="true"]',{timeout:7500});
+  await openReadingOptions();
   await page.click('[data-mode="individual"]');
   await page.waitForSelector('#'+wanted+' .verse-audio-play[aria-pressed="true"]',{timeout:5000});
+  await page.keyboard.press('Escape');
   await page.click('#'+wanted+' .verse-audio-play');
   await page.waitForSelector('#'+wanted+' .verse-audio-play[aria-pressed="false"]');
 
@@ -323,6 +331,7 @@ try {
   await page.waitForSelector('#kh01-ch001-v018');
   await page.$eval('#kh01-ch001-v018',el=>el.scrollIntoView({block:'start'}));
   await page.waitForFunction(()=>parseInt(document.querySelector('.reader-position-verse')?.textContent.replace(/[^೦-೯]/g,'').replace(/[೦-೯]/g,d=>'೦೧೨೩೪೫೬೭೮೯'.indexOf(d)))>=15);
+  await openReadingOptions();
   await page.click('[data-mode="individual"]');
   await page.waitForFunction(()=>parseInt(document.querySelector('.reader-position-verse')?.textContent.replace(/[^೦-೯]/g,'').replace(/[೦-೯]/g,d=>'೦೧೨೩೪೫೬೭೮೯'.indexOf(d)))>=15);
   // Regression from a phone screenshot: a deep link into Kannada Chapter 2
@@ -554,12 +563,14 @@ try {
       await page.goto(origin+url,{waitUntil:'load'});
       assert.equal(await page.$eval('.story-art figure,.story-art',e=>e.lang),language);
       assert.deepEqual(await page.$$eval('.sacred-picker label',labels=>labels.map(l=>l.htmlFor)),['reading-language','khanda-select','chapter-select']);
-      assert.ok(await page.$eval('.sacred-chapter-banner img',e=>e.getBoundingClientRect().width<innerWidth*.45),'Mobile chapter banner should leave room for the title and verse controls');
+      assert.ok(await page.$eval('.sacred-chapter-banner',e=>e.getBoundingClientRect().height<250),'Compact mobile chapter opening');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-      await page.click('[data-mode="individual"]');
+      await openReadingOptions();
+  await page.click('[data-mode="individual"]');
       assert.equal(await page.$eval('[data-mode="individual"]',e=>e.getAttribute('aria-pressed')),'true');
+      const scaleBefore=await page.$eval('#reader-scroll',e=>Number(e.style.getPropertyValue('--reading-scale')));
       await page.click('#larger');
-      assert.equal(await page.$eval('#reader-scroll',e=>e.style.getPropertyValue('--reading-scale')),'1.1');
+      assert.equal(await page.$eval('#reader-scroll',e=>Number(e.style.getPropertyValue('--reading-scale'))),Math.min(1.8,Math.round((scaleBefore+.1)*100)/100));
       await page.click('[data-mode="grouped"]');
       assert.equal(await page.$eval('[data-mode="grouped"]',e=>e.getAttribute('aria-pressed')),'true');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);

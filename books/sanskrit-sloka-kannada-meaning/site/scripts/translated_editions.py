@@ -312,7 +312,8 @@ def render(out, editions, edition_template, list_template, section_over, write, 
                         v.update(sanskrit={script:sloka},translations={code:meaning})
                         if share_audio and 'audio' in v0:
                             v['audio']=v0['audio']
-                        body+=f'<p class="verse" lang="{script}"{edition_ui.shloka_direction_attribute(code, script)}><a class="num" href="#{v["anchor"]}">{v["number"]}</a> {escape(sloka)}</p><p class="meaning" lang="{code}"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
+                        alternate_script=f' data-devanagari="{escape(deva(v0["sanskrit"]["sa-Knda"]),quote=True)}"' if script=='sa-Latn' else ''
+                        body+=f'<p class="verse" lang="{script}"{edition_ui.shloka_direction_attribute(code, script)}{alternate_script}><a class="num" href="#{v["anchor"]}">{v["number"]}</a> {escape(sloka)}</p><p class="meaning" lang="{code}"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
                         if v.get('sanskritReadingUncertain') or v.get('translationReadingUncertain'):
                             body+=f'<p><small>{cfg["uncertain"]}</small></p>'
                     else:

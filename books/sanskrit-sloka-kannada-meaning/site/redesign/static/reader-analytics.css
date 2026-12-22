@@ -41,3 +41,8 @@
 
 footer.bottom { flex-wrap: wrap; }
 .cookie-settings { max-inline-size: 100%; overflow-wrap: anywhere; }
+
+.cookie-banner{inline-size:min(calc(100% - 24px),64rem);padding:.5rem .8rem;gap:.5rem .9rem;line-height:1.45;margin:.4rem auto}
+.cookie-banner .cookie-copy{min-width:0;flex:1}
+.cookie-banner .cookie-actions{flex:none}
+@media(max-width:34rem){.cookie-banner .cookie-actions{margin-top:.35rem}.cookie-banner{padding:.45rem .7rem}}

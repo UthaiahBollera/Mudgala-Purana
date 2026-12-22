@@ -12,7 +12,27 @@
   const position=document.querySelector('.reader-position');
   const chapterPosition=position?.querySelector('.reader-position-chapter');
   const versePosition=position?.querySelector('.reader-position-verse');
-  let scale=1,mode='grouped',anchors=[],saveTimer;
+  const prefsKey='mudgala.reader-settings.v1';
+  let prefs={};
+  try{prefs=JSON.parse(localStorage.getItem(prefsKey)||'{}')||{};}catch{}
+  let scale=Number.isFinite(prefs.scale)?Math.min(1.8,Math.max(.9,prefs.scale)):1;
+  let mode=prefs.mode==='individual'?'individual':'grouped',anchors=[],saveTimer;
+  const script=document.querySelector('#shloka-script');
+  let scriptValue=prefs.script==='deva'?'deva':'latin';
+  const toolbar=document.querySelector('#reader-options'), toggle=document.querySelector('.reader-options-toggle');
+  function rememberSettings(){try{localStorage.setItem(prefsKey,JSON.stringify({scale,mode,script:scriptValue}));}catch{}}
+  function openOptions(open){
+    if(!toolbar||!toggle)return;
+    toolbar.classList.toggle('options-open',open);
+    toggle.setAttribute('aria-expanded',String(open));
+  }
+  toggle?.addEventListener('click',()=>openOptions(toggle.getAttribute('aria-expanded')!=='true'));
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&toggle?.getAttribute('aria-expanded')==='true'){openOptions(false);toggle.focus();}
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(toggle?.getAttribute('aria-expanded')==='true'&&!toolbar.contains(event.target)&&!toggle.contains(event.target))openOptions(false);
+  });
   const jump=document.querySelector('#sacred-jump'),grid=document.querySelector('.sacred-grid');
   const guide=document.querySelector('.sacred-progress'),fill=document.querySelector('.sacred-progress-fill');
   function anchor(){
@@ -60,7 +80,19 @@
       if(jump)jump.value=verse;
       if(guide){guide.textContent=number(n)+' / '+number(anchors.length);}
       if(fill)fill.style.width=(100*(anchors.findIndex(a=>a.id===verse)+1)/Math.max(anchors.length,1))+'%';
-      if(grid)for(const a of grid.children)a.setAttribute('aria-current',String(a.hash==='#'+verse));
+      if(grid){
+        let current;
+        for(const a of grid.children){
+          const selected=a.hash==='#'+verse;
+          if(selected)current=a;
+          a.setAttribute('aria-current',String(selected));
+        }
+        if(current&&grid.clientHeight){
+          const bounds=grid.getBoundingClientRect(), box=current.getBoundingClientRect();
+          if(box.top<bounds.top)grid.scrollTop+=box.top-bounds.top;
+          else if(box.bottom>bounds.bottom)grid.scrollTop+=box.bottom-bounds.bottom;
+        }
+      }
     }
   }
   function queueSave(){
@@ -77,6 +109,13 @@
   function render(){
     const frame=document.createElement('template');frame.innerHTML=initial;
     const chapter=frame.content.querySelector('section[id^="ch"]');
+    if(script && scriptValue==='deva'){
+      for(const v of chapter.querySelectorAll('.verse[data-devanagari]')){
+        // Retain the canonical permalink and only swap the rendered Sanskrit.
+        const num=v.querySelector('.num');
+        if(num){v.replaceChildren(num,document.createTextNode(' '+v.dataset.devanagari));v.lang='sa-Deva';}
+      }
+    }
     for(const group of chapter.querySelectorAll('.review-group')){
       const verses=[...group.children].filter(e=>e.matches('.review-sloka'));
       if(mode==='individual'){
@@ -95,7 +134,10 @@
         const start=+pending[0].id.match(/v(\d+)$/)[1],last=+pending.at(-1).id.match(/v(\d+)$/)[1];
         tag.textContent=verseLabel+' '+number(start)+(last===start?'':'–'+number(last));
         pending[0].before(box);box.append(tag,vs,ms);
-        for(const item of pending){const v=item.querySelector('.verse'),m=item.querySelector('.meaning');item.replaceChildren(v);vs.append(item);ms.append(m);}
+        for(const item of pending){const v=item.querySelector('.verse'),m=item.querySelector('.meaning');
+          const index=document.createElement('span');index.className='meaning-reference';
+          index.textContent=verseLabel+' '+number(+item.id.match(/v(\d+)$/)[1]);
+          m.prepend(index);item.replaceChildren(v);vs.append(item);ms.append(m);}
         pending=[];
       };
       for(const item of Array.from(chapter.children)){
@@ -136,11 +178,25 @@
   window.addEventListener('hashchange',()=>align(anchor()));
   modeButtons.forEach(button=>button.addEventListener('click',()=>{
     if(button.dataset.mode===mode)return;
-    const top=scrollPosition(),verse=visibleVerse();mode=button.dataset.mode;
+    const top=scrollPosition(),verse=visibleVerse();mode=button.dataset.mode;rememberSettings();
     for(const x of modeButtons)x.setAttribute('aria-pressed',String(x===button));
     render();setScroll(top);if(verse)align(verse);status.textContent=button.textContent;
   }));
-  function resize(delta){scale=Math.min(1.4,Math.max(.9,Math.round((scale+delta)*100)/100));pane.style.setProperty('--reading-scale',String(scale));status.textContent=sizeLabel+' '+Math.round(scale*100)+'%';}
+  function applyScale(){pane.style.setProperty('--reading-scale',String(scale));}
+  function resize(delta){
+    const verse=visibleVerse(), scrolled=scrollPosition()>headerOffset()+100;
+    scale=Math.min(1.8,Math.max(.9,Math.round((scale+delta)*100)/100));applyScale();rememberSettings();
+    if(verse&&scrolled)align(verse);status.textContent=sizeLabel+' '+Math.round(scale*100)+'%';savePosition();
+  }
+  if(script){
+    script.value=scriptValue;
+    script.addEventListener('change',()=>{
+      const verse=visibleVerse();scriptValue=script.value;rememberSettings();render();
+      if(verse&&scrollPosition()>headerOffset()+100)align(verse);
+    });
+  }
+  modeButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===mode)));
+  applyScale();
   document.querySelector('#smaller').addEventListener('click',()=>resize(-.1));
   document.querySelector('#larger').addEventListener('click',()=>resize(.1));
   if(!listening)readingEdition.remember(code);
@@ -152,7 +208,7 @@
       option.value=v.id;option.textContent=verseLabel+' '+number(n);jump.append(option);
       if(grid){const a=document.createElement('a');a.href='#'+v.id;a.textContent=number(n);a.setAttribute('aria-label',verseLabel+' '+number(n));grid.append(a);}
     }
-    const go=id=>{if(locate(id)){history.pushState(null,'','#'+id);align(id);savePosition();}};
+    const go=id=>{if(locate(id)){history.pushState(null,'','#'+id);openOptions(false);align(id);savePosition();if(toggle&&getComputedStyle(toggle).display!=='none')toggle.focus({preventScroll:true});}};
     jump.addEventListener('change',()=>go(jump.value));
     grid?.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&!e.ctrlKey&&!e.metaKey){e.preventDefault();go(a.hash.slice(1));}});
   }
@@ -160,7 +216,7 @@
     chapterPosition.textContent=content.querySelector('.chapter-title')?.textContent||'';
     position.hidden=false;
     updateStickyOffset();
-    if(typeof ResizeObserver==='function')new ResizeObserver(updateStickyOffset).observe(position);
+    if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(updateStickyOffset);observer.observe(position);if(header)observer.observe(header);}
   }
   pane.addEventListener('scroll',queueSave,{passive:true});
   window.addEventListener('scroll',()=>{if(pageScroll())queueSave();},{passive:true});

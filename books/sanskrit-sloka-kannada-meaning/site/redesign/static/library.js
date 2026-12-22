@@ -56,6 +56,12 @@ if(saved&&place){
     place.hidden=false;
   }
 }
-if(chosen&&listen&&listen.dataset.audioEditions.split(' ').includes(chosen.code)){
-  listen.href='/'+chosen.code+'/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001';
+if(listen){
+  // No implicit Kannada choice; direct a new reader to the language picker.
+  if(chosen&&listen.dataset.audioEditions.split(' ').includes(chosen.code)){
+    listen.href='/'+chosen.code+'/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001';
+  }else{
+    listen.href='#languages';
+    listen.textContent='Choose a language to listen';
+  }
 }

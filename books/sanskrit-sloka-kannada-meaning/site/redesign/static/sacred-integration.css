@@ -140,3 +140,78 @@ body.library,body.reader-page{background:var(--canvas);color:var(--text)}
 @media(prefers-reduced-motion:reduce){
   .sacred-masthead .mobile-menu,.sacred-masthead .menu-button span,.sacred-home .language-tile,.library-page .crawlable-list a,.reader-page .reader-actions button,.reader-page .sacred-grid a,.reader-page .sacred-progress-fill,.primary{animation:none!important;transition:none!important}
 }
+
+/* Book-first reader: one document scroll, compact context, and an on-demand
+   reading-options panel on narrow screens. Existing anchor URLs are unchanged. */
+.reader-page{height:auto;min-height:100dvh;overflow:visible}
+.reader-page .reader-shell{display:flex;flex:none;min-height:0;width:min(100% - 40px,1180px);gap:12px;padding-block:16px 28px}
+.reader-page .reader-scroller{flex:none;overflow:visible;scrollbar-gutter:auto}
+.reader-page .reader-content{max-width:760px;padding:0 20px 24px;font-size:calc(1.125rem * var(--reading-scale));line-height:1.8}
+.reader-page .reader-content :is(p.meaning,.review-meaning,.review-meaning p,.packed-meanings p){font-size:1em;line-height:1.8}
+.reader-page .reader-content :is(.verse,p[lang^=sa]){font-size:1.32em;line-height:1.85;overflow-wrap:anywhere}
+.reader-page .reader-content [lang="sa-Deva"]{font-family:"Noto Serif Devanagari","Noto Sans Devanagari",var(--serif)}
+.reader-page .reader-content :is(.review-group,.packed-group,article[id]){background:transparent;border:0;border-block-end:1px solid var(--line);border-radius:0;padding:20px 0;margin:0 0 12px}
+.reader-page .reader-content .packed-group article[id]{border:0;padding:0;margin:0}
+.reader-page .reader-content .meaning-reference{display:block;font:600 .75em/1.5 var(--sans);color:var(--green);margin-block:12px 3px}
+.reader-page .reader-content .packed-meanings .meaning{margin-block:0 18px}
+.reader-page .reader-content .range-tag{margin-block:0 18px}
+.reader-page .reader-content .sacred-chapter-banner{display:block;min-height:0;max-height:none;border:0;border-block-end:1px solid var(--line);border-radius:0;margin:0 0 12px;background:transparent}
+.reader-page .sacred-chapter-banner .chapter-intro{padding:16px 0 18px;background:transparent}
+.reader-page .sacred-chapter-banner .chapter-title{font-size:clamp(1.65rem,3vw,2.5rem);margin:5px 0 8px}
+.reader-page .sacred-chapter-banner .chapter-intro-bottom{margin:0}
+.reader-page .chapter-kicker{font-size:.8rem;letter-spacing:.05em}
+.reader-page .reader-position:not([hidden]){display:flex;align-items:center;justify-content:space-between;position:sticky;inset-block-start:var(--sacred-header-offset,76px);z-index:10;background:var(--surface);border-block-end:1px solid var(--line);padding:6px 12px;margin:0;min-height:44px;color:var(--ink);font:500 .82rem/1.45 var(--sans);gap:8px}
+.reader-page .reader-position-copy{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
+.reader-page .reader-position-chapter{font-weight:650;overflow-wrap:anywhere}
+.reader-page .reader-position-verse{color:var(--sub)}
+.reader-page .reader-options-toggle{display:none;min-height:44px;border:1px solid var(--control-border);border-radius:5px;background:var(--surface);color:var(--green);padding:6px 9px;font:600 .75rem/1.3 var(--sans);max-width:45%;overflow-wrap:anywhere}
+.reader-page .reader-toolbar .script-picker{display:grid;min-width:0;gap:3px}
+.reader-page .reader-toolbar .script-picker label{font:600 12px/1.4 var(--sans);color:var(--sub)}
+.reader-page .reader-toolbar .script-picker select{min-height:44px;width:100%}
+.reader-page .reader-actions button{min-height:44px;min-width:44px}
+.reader-page .sacred-jump select{min-height:44px}
+.reader-page .reader-pagination{max-width:760px;width:100%;margin-inline:auto}
+.reader-page .chapter-link{min-height:44px}
+html:has(.reader-page){scroll-padding-block-start:var(--reader-sticky-offset,120px)}
+.reader-page .reader-content :is([id],[data-meaning-for]){scroll-margin-top:12px}
+@media(min-width:1024px) and (min-height:561px){
+  .reader-page .reader-shell{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,270px);grid-template-rows:auto minmax(0,1fr) auto;align-items:start;gap:14px 24px}
+  .reader-page .reader-position{grid-column:1;grid-row:1}
+  .reader-page .reader-scroller{grid-column:1;grid-row:2}
+  .reader-page .reader-toolbar{grid-column:2;grid-row:1/4;position:sticky;inset-block-start:calc(var(--sacred-header-offset,76px) + 12px);max-height:calc(100dvh - var(--sacred-header-offset,76px) - 24px);overflow-y:auto}
+  .reader-page .reader-pagination{grid-column:1;grid-row:3}
+}
+@media(max-width:1023px),(max-height:560px){
+  .reader-page .reader-options-toggle{display:block}
+  .reader-page:not(.no-enhancements) .reader-toolbar:not(.options-open){display:none}
+  .reader-page .reader-toolbar.options-open{position:fixed;z-index:14;inset-block-start:var(--reader-sticky-offset,120px);inset-inline:max(12px,calc((100vw - 650px)/2));width:auto;max-height:calc(100dvh - var(--reader-sticky-offset,120px) - 12px);overflow:auto;box-shadow:0 12px 30px #182e2926;border:1px solid var(--control-border);border-radius:8px;background:var(--surface);padding:14px;display:grid;gap:12px}
+  .reader-page .sacred-grid{display:none}
+  .reader-page .reader-pickers{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reader-page .reader-pickers .sacred-picker:first-child{grid-column:1/-1}
+}
+@media(max-width:760px){
+  .reader-page .reader-shell{width:100%;padding-block:0 20px;gap:0}
+  .reader-page .reader-content{padding:0 18px 18px;font-size:calc(1.0625rem * var(--reading-scale))}
+  .reader-page .reader-content :is(.verse,p[lang^=sa]){font-size:1.28em}
+  .reader-page .reader-position:not([hidden]){padding:4px 12px;gap:6px}
+  .reader-page .reader-position-copy{flex:1;display:grid;gap:0}
+  .reader-page .reader-toolbar .reader-actions{justify-content:flex-start;flex-wrap:wrap}
+  .reader-page .reader-pagination{padding-inline:12px}
+  .reader-page .reader-content .sacred-chapter-banner{margin-inline:0}
+  .reader-page .sacred-chapter-banner .chapter-intro{padding:14px 0 12px}
+  .reader-page .sacred-chapter-banner .chapter-title{font-size:clamp(1.4rem,6vw,1.8rem)}
+  .reader-page .reader-content :is(.review-group,.packed-group,article[id]){padding:14px 0}
+}
+.library-page .crawlable-list a{overflow-wrap:anywhere;text-align:start;padding:12px 16px}
+.library-page .khanda-downloads-list .download-actions{display:flex;gap:6px 12px;flex-wrap:wrap}
+.library-page .khanda-downloads-list .download-link{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:760px){
+  .sacred-home .library-hero.home-hero .hero-art{height:clamp(112px,33vw,175px)}
+  .sacred-home .hero-copy{padding-block:18px 14px}
+  .sacred-home .hero-actions{gap:8px 12px;margin-block:15px}
+  .sacred-home .editions{padding-block:24px 16px}
+}
+@media print{
+  .reader-page .reader-position,.reader-page .reader-toolbar,.reader-page .reader-pagination{display:none!important}
+  .reader-page .reader-shell{display:block;width:100%}
+}

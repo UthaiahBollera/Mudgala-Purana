@@ -3,6 +3,7 @@ import re
 from html import escape
 import edition_ui
 import about_pages
+from khanda_downloads import NAMES
 
 ASSETS='/redesign-assets/'
 ORIGIN='https://mudgalapurana.com'
@@ -22,12 +23,12 @@ def theme_header(s, route, lang, reader):
         t=re.search(r'</span><span>([^<]+)',old[0])
         if t:brand=t[1]
     caption=edition_ui.EDITION.get(lang,('ಕನ್ನಡ ಆವೃತ್ತಿ',))[0] if root else 'Digital scripture library'
-    links=[(('/#languages' if localized_about and not has_reader else base+'chapters/'),'ಅಧ್ಯಾಯಗಳು','Chapters',' data-chapters' if route=='/' else ''),
+    links=[(('/#languages' if localized_about and not has_reader else ('/#languages' if route=='/' else base+'chapters/')),'ಅಧ್ಯಾಯಗಳು','Chapters',' data-chapters' if route=='/' else ''),
            ('/#languages','ಭಾಷೆಗಳು','Languages',' id="reader-languages"' if reader else ''),
            ('/downloads/','ಡೌನ್‌ಲೋಡ್‌ಗಳು','Downloads',''),('/buy/','ಖರೀದಿ','Buy',''),
            (about_pages.route(lang),'ಪುರಾಣದ ಕುರಿತು','About the Purana',''),
            ('/kn/our-mission/' if lang=='kn' else '/our-mission/','ನಮ್ಮ ಧ್ಯೇಯ','Our Mission','')]
-    read=about_pages.READERS[lang] if localized_about and has_reader else '/#languages' if route=='/' or not root else (route if reader else base+'khanda-1/1/')
+    read=about_pages.READERS[lang] if localized_about and has_reader else '/#languages' if route=='/' or not root else ('#main' if reader else base+'khanda-1/1/')
     def nav(mobile=False):
         vals=[]
         for dest,kn,en,hook in links:
@@ -72,7 +73,16 @@ def page(s,route,lang):
     s=s.replace('class="wrap edition-wrap"','class="wrap edition-wrap home-main library-main"',1)
     s=s.replace('class="wrap editorial-wrap"','class="wrap editorial-wrap home-main library-main"',1)
     s=s.replace('class="edition-intro"','class="edition-intro hero-copy"',1)
-    s=s
+    # Give every published Khanda index a recognizable name, without inventing chapter titles.
+    if re.fullmatch(r'/[a-z]{2,3}/mudgala-purana/(?:chapters/|khanda-[1-9]/)',route):
+        names = ('ವಕ್ರತುಂಡ','ಏಕದಂತ','ಮಹೋದರ','ಗಜಾನನ','ಲಂಬೋದರ','ವಿಕಟ','ವಿಘ್ನರಾಜ','ಧೂಮ್ರವರ್ಣ','ಯೋಗಚರಿತ') if lang=='kn' else (*NAMES[:8], 'Yogacharitam')
+        def named(m):
+            k=int(m[2])
+            return m[1]+m[3]+' · <bdi>'+escape(names[k-1])+'</bdi>'+m[4]
+        s=re.sub(r'(<a href="/[a-z]{2,3}/mudgala-purana/khanda-([1-9])/">)([^<·]+)([^<]*</a>)',named,s)
+        volume=re.search(r'khanda-([1-9])/$',route)
+        if volume:
+            s=re.sub(r'(<h1>[^<]+)(</h1>)',lambda m:m[1]+' · <bdi>'+escape(names[int(volume[1])-1])+'</bdi>'+m[2],s,count=1)
     s=re.sub(r'(<section class="edition-hero">.*?)(<img [^>]+>)(\s*</section>)',
              lambda m:m[1]+'<figure class="hero-art"><img src="/redesign-assets/sacred-ganesha.webp" srcset="/redesign-assets/sacred-ganesha-480.webp 480w, /redesign-assets/sacred-ganesha-768.webp 768w, /redesign-assets/sacred-ganesha.webp 1200w" sizes="(max-width: 760px) 100vw, 560px" alt="Shri Ganesha watercolor"></figure>'+m[3],s,count=1,flags=re.S)
     if re.fullmatch(r'/([a-z]{2,3})/mudgala-purana/',route):
@@ -90,8 +100,10 @@ def reader_page(s,route,lang):
     bkh=re.search(r'data-khanda="(\d+)"',s);bch=re.search(r'data-chapter="(\d+)"',s)
     assert bkh and bch
     k,c=int(bkh[1]),int(bch[1])
-    start=label(lang,"ಉಚಿತವಾಗಿ ಓದಿ","Start reading")
-    banner=f'<div class="chapter-banner sacred-chapter-banner"><img src="/redesign-assets/sacred-ganesha.webp" srcset="/redesign-assets/sacred-ganesha-480.webp 480w, /redesign-assets/sacred-ganesha-768.webp 768w, /redesign-assets/sacred-ganesha.webp 1200w" sizes="(max-width: 760px) 100vw, 560px" alt="Shri Ganesha watercolor"><div class="chapter-intro"><div class="chapter-kicker">{escape(label(lang,"ಖಂಡ","Khanda"))} {k}</div>{match[0]}<div class="chapter-intro-bottom"><span class="chapter-count">{count} {escape(label(lang,"ಶ್ಲೋಕ","shlokas"))}</span><a class="primary" href="#{first[1]}">{escape(start)}</a></div></div></div>'
+    name = ('ವಕ್ರತುಂಡ','ಏಕದಂತ','ಮಹೋದರ','ಗಜಾನನ','ಲಂಬೋದರ','ವಿಕಟ','ವಿಘ್ನರಾಜ','ಧೂಮ್ರವರ್ಣ','ಯೋಗಚರಿತ')[k-1] if lang=='kn' else (*NAMES[:8], 'Yogacharitam')[k-1]
+    # A chapter opens directly into the scripture. Art remains in the narrative,
+    # and the approved Khanda artwork remains on volume pages.
+    banner=f'<div class="chapter-banner sacred-chapter-banner"><div class="chapter-intro"><div class="chapter-kicker"><bdi>{escape(name)}</bdi></div>{match[0]}<div class="chapter-intro-bottom"><span class="chapter-count">{count} {escape(label(lang,"ಶ್ಲೋಕ","shlokas"))}</span></div></div></div>'
     s=s[:match.start()]+banner+s[match.end():]
     # Show localized labels above native pickers; existing IDs and accessible names remain.
     for ident,key,english in (('reading-language','ಓದುವ ಭಾಷೆ','Reading language'),('khanda-select','ಖಂಡ','Khanda'),('chapter-select','ಅಧ್ಯಾಯ','Chapter')):
@@ -102,6 +114,23 @@ def reader_page(s,route,lang):
     s=s.replace('<div class="reader-pickers">',f'<div class="sacred-guide"><h2>{escape(label(lang,"ಅಧ್ಯಾಯದ ಸಂಚರಣೆ","Chapter guide"))}</h2><p class="sacred-progress" aria-live="polite"></p><div class="progress-track"><div class="sacred-progress-fill"></div></div></div><div class="reader-pickers">',1)
     js=f'<div class="sacred-jump"><label for="sacred-jump">{escape(label(lang,"ಶ್ಲೋಕ","Jump to shloka"))}</label><select id="sacred-jump"></select></div><div class="verse-grid sacred-grid" aria-label="{escape(label(lang,"ಶ್ಲೋಕ","Shlokas"),quote=True)}"></div>'
     s=s.replace('</div>\n<p id="reading-status"',js+'</div>\n<p id="reading-status"',1)
+    options=escape(label(lang,"ಓದುವ ಆಯ್ಕೆಗಳು","Reading options"))
+    s=s.replace('<div class="reader-toolbar"', '<div id="reader-options" class="reader-toolbar"', 1)
+    s=re.sub(r'<div class="reader-position" aria-hidden="true" hidden>(.*?)</div>',
+        lambda m:'<div class="reader-position" hidden><div class="reader-position-copy">'+m[1]+'</div><button type="button" class="reader-options-toggle" aria-expanded="false" aria-controls="reader-options">'+options+' <span aria-hidden="true">⌄</span></button></div>', s, count=1, flags=re.S)
+    position=re.search(r'<div class="reader-position" hidden>.*?</button></div>',s,re.S)
+    if position:
+        bar=position[0]
+        s=s[:position.start()]+s[position.end():]
+        s=s.replace('<div id="reader-options"',bar+'<div id="reader-options"',1)
+    # Label the chapter index distinctly from the verse progress.
+    s=re.sub(r'(<a class="chapter-index"[^>]*>)([^<]+)',lambda m:m[1]+escape(label(lang,"ಅಧ್ಯಾಯ","Chapter"))+' '+m[2],s,count=1)
+    # Allow the same Sanskrit verse to be read in Devanagari or IAST.
+    if 'data-devanagari=' in s:
+        script_labels={'en':'Shloka script','fr':'Écriture des versets','ru':'Письмо стихов','zh':'偈颂文字','ar':'خط الأبيات','es':'Escritura de los versos','de':'Schrift der Verse','pt':'Escrita dos versos','ja':'詩節の文字'}
+        script_name=escape(script_labels.get(lang,'Script'))
+        selector=f'<div class="script-picker"><label for="shloka-script">{script_name}</label><select id="shloka-script" aria-label="{script_name}"><option value="latin">IAST</option><option value="deva" lang="sa-Deva">देवनागरी</option></select></div>'
+        s=s.replace('<div class="reader-actions">',selector+'<div class="reader-actions">',1)
     # Existing group mode, text size controls, project scripts, and native anchor semantics stay.
     return s
 
