@@ -95,3 +95,48 @@ body.library,body.reader-page{background:var(--canvas);color:var(--text)}
 
 /* The absolutely positioned home painting needs a full-width flex/grid item. */
 .sacred-home .hero-art.library-art{align-self:stretch;width:100%;min-width:0}
+
+/* Reading-first refinements: visible navigation labels, a compact phone banner,
+   and restrained motion that never delays or moves the scripture. */
+.reader-page .reader-pickers{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:9px}
+.reader-page .sacred-picker{display:grid;min-width:0;gap:3px}
+.reader-page .sacred-picker label{display:block;font:600 12px/1.4 var(--sans);color:var(--sub);overflow-wrap:anywhere}
+.reader-page .sacred-picker select{width:100%;min-width:0;min-height:44px;padding-block:7px}
+.reader-page .sacred-jump label{font:600 12px/1.4 var(--sans);color:var(--sub)}
+.sacred-home .language-tile .lang-state{flex-direction:column;align-items:flex-start;gap:4px}
+.sacred-home .language-tile [data-language-action]{font-weight:650;color:var(--green)}
+.sacred-home .language-tile [data-language-action]+small{font-size:12px;line-height:1.45}
+.sacred-home .language-tile.available:focus-visible,.sacred-home .language-tile.available:active{border-color:var(--green);background:var(--panel)}
+@media(min-width:761px) and (max-width:1023px){
+  .reader-page .reader-pickers{grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .reader-page .reader-toolbar{gap:9px;padding:10px 12px}
+  .reader-page .reader-pickers{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 9px}
+  .reader-page .sacred-picker:first-child{grid-column:1/-1}
+  .reader-page .reader-actions{width:100%;justify-content:space-between;gap:8px}
+  .reader-page .reader-actions button{min-height:44px}
+  .reader-page .sacred-jump{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:8px}
+  .reader-page .sacred-chapter-banner{display:grid;grid-template-columns:minmax(68px,25%) minmax(0,1fr);margin:0 -12px 10px;align-items:stretch}
+  .reader-page .sacred-chapter-banner img{height:108px;min-height:0;max-height:none;align-self:center;object-fit:contain;padding:4px;object-position:center}
+  .reader-page .sacred-chapter-banner .chapter-intro{padding:12px 14px;min-width:0}
+  .reader-page .sacred-chapter-banner .chapter-title{font-size:clamp(22px,6vw,30px);margin:4px 0 6px;line-height:1.22;overflow-wrap:anywhere}
+  .reader-page .chapter-intro-bottom{gap:4px 9px}
+  .reader-page .chapter-intro-bottom .primary{padding:5px 9px;font-size:12px;min-height:44px}
+  .reader-page .chapter-count{font-size:13px}
+  .library-page .hero-art{align-self:stretch;width:100%;min-width:0}
+  .sacred-home .hero-actions .hero-primary{max-width:100%}
+}
+@keyframes sacred-menu-enter{from{opacity:.96;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+  .sacred-masthead .mobile-menu:not([hidden]){animation:sacred-menu-enter 170ms ease-out both}
+  .sacred-home .language-tile.available,.library-page .crawlable-list a,.reader-page .reader-actions button,.reader-page .sacred-grid a,.primary{transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease}
+  .reader-page .sacred-progress-fill{transition:width 180ms ease-out}
+  .sacred-masthead .menu-button span{transition:transform 170ms ease,opacity 170ms ease}
+  .sacred-masthead .menu-button[aria-expanded=true] span:first-child{transform:translateY(7px) rotate(45deg)}
+  .sacred-masthead .menu-button[aria-expanded=true] span:nth-child(2){opacity:0}
+  .sacred-masthead .menu-button[aria-expanded=true] span:last-child{transform:translateY(-7px) rotate(-45deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  .sacred-masthead .mobile-menu,.sacred-masthead .menu-button span,.sacred-home .language-tile,.library-page .crawlable-list a,.reader-page .reader-actions button,.reader-page .sacred-grid a,.reader-page .sacred-progress-fill,.primary{animation:none!important;transition:none!important}
+}

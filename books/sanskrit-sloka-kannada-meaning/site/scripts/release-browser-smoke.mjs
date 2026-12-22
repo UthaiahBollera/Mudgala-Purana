@@ -71,7 +71,7 @@ try {
   // Language selection should open a readable chapter even without JavaScript.
   await page.setJavaScriptEnabled(false);
   await page.goto(origin+'/',{waitUntil:'load'});
-  assert.deepEqual(await page.$eval('#language-list a[data-edition]',links=>Object.fromEntries(links.map(a=>[a.dataset.edition,a.pathname]))),firstChapterByEdition);
+  assert.deepEqual(await page.$$eval('#language-list a[data-edition]',links=>Object.fromEntries(links.map(a=>[a.dataset.edition,a.pathname]))),firstChapterByEdition);
   await page.setJavaScriptEnabled(true);
   const probeUrls=[...routes,...additionalRoutes].map(({url})=>url);
   assert.equal(new Set(probeUrls).size,probeUrls.length,'duplicate catalog browser route');
@@ -477,6 +477,8 @@ try {
     for(const [url,language] of [[english,'en'],[knFirst,'kn']]){
       await page.goto(origin+url,{waitUntil:'load'});
       assert.equal(await page.$eval('.story-art figure,.story-art',e=>e.lang),language);
+      assert.deepEqual(await page.$eval('.sacred-picker label',labels=>labels.map(l=>l.htmlFor)),['reading-language','khanda-select','chapter-select']);
+      assert.ok(await page.$eval('.sacred-chapter-banner img',e=>e.getBoundingClientRect().width<innerWidth*.45),'Mobile chapter banner should leave room for the title and verse controls');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
       await page.click('[data-mode="individual"]');
       assert.equal(await page.$eval('[data-mode="individual"]',e=>e.getAttribute('aria-pressed')),'true');
@@ -487,6 +489,20 @@ try {
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
     }
   }
+  // Gentle menu motion is optional; the reduced-motion preference keeps controls instant.
+  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+  await page.goto(origin+'/',{waitUntil:'load'});
+  await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+  await page.click('#menu-button');
+  assert.equal(await page.$eval('#menu-button',e=>e.getAttribute('aria-expanded')),'true');
+  assert.equal(await page.$eval('#mobile-menu',e=>getComputedStyle(e).animationName),'none');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.$eval('#mobile-menu',e=>e.hidden),true);
+  await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
+  await page.click('#menu-button');
+  assert.equal(await page.$eval('#mobile-menu',e=>getComputedStyle(e).animationName),'sacred-menu-enter');
+  await page.keyboard.press('Escape');
+  await page.emulateMediaFeatures([]);
   // Actual playback on a regular reader, then home-to-resume with the same verse and controls.
   await page.goto(origin+english+'#'+wanted,{waitUntil:'load'});
   const audioButton='#'+wanted+' .verse-audio-play';

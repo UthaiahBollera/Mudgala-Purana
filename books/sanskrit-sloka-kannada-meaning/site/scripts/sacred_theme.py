@@ -90,6 +90,12 @@ def reader_page(s,route,lang):
     start=label(lang,"ಉಚಿತವಾಗಿ ಓದಿ","Start reading")
     banner=f'<div class="chapter-banner sacred-chapter-banner"><img src="/redesign-assets/sacred-ganesha.webp" srcset="/redesign-assets/sacred-ganesha-480.webp 480w, /redesign-assets/sacred-ganesha-768.webp 768w, /redesign-assets/sacred-ganesha.webp 1200w" sizes="(max-width: 760px) 100vw, 560px" alt="Shri Ganesha watercolor"><div class="chapter-intro"><div class="chapter-kicker">{escape(label(lang,"ಖಂಡ","Khanda"))} {k}</div>{match[0]}<div class="chapter-intro-bottom"><span class="chapter-count">{count} {escape(label(lang,"ಶ್ಲೋಕ","shlokas"))}</span><a class="primary" href="#{first[1]}">{escape(start)}</a></div></div></div>'
     s=s[:match.start()]+banner+s[match.end():]
+    # Show localized labels above native pickers; existing IDs and accessible names remain.
+    for ident,key,english in (('reading-language','ಓದುವ ಭಾಷೆ','Reading language'),('khanda-select','ಖಂಡ','Khanda'),('chapter-select','ಅಧ್ಯಾಯ','Chapter')):
+        pattern=rf'(<select id="{ident}"[^>]*>.*?</select>)'
+        name=escape(label(lang,key,english))
+        s,n=re.subn(pattern,lambda m:f'<div class="sacred-picker"><label for="{ident}">{name}</label>{m[1]}</div>',s,count=1,flags=re.S)
+        assert n==1,(route,ident)
     s=s.replace('<div class="reader-pickers">',f'<div class="sacred-guide"><h2>{escape(label(lang,"ಅಧ್ಯಾಯದ ಸಂಚರಣೆ","Chapter guide"))}</h2><p class="sacred-progress" aria-live="polite"></p><div class="progress-track"><div class="sacred-progress-fill"></div></div></div><div class="reader-pickers">',1)
     js=f'<div class="sacred-jump"><label for="sacred-jump">{escape(label(lang,"ಶ್ಲೋಕ","Jump to shloka"))}</label><select id="sacred-jump"></select></div><div class="verse-grid sacred-grid" aria-label="{escape(label(lang,"ಶ್ಲೋಕ","Shlokas"),quote=True)}"></div>'
     s=s.replace('</div>\n<p id="reading-status"',js+'</div>\n<p id="reading-status"',1)
