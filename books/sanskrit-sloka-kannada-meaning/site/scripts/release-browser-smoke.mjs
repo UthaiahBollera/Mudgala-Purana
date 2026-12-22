@@ -43,6 +43,8 @@ try {
     .map(url=>({url,selector:'main',lang:'en'}));
   const allTranslations=process.env.CHECK_ALL_TRANSLATED_CHAPTERS==='1';
   const additionalRoutes=[];
+  const artwork=JSON.parse(await fs.readFile(path.join('redesign','content','watercolor.json'),'utf8'));
+  const missingArtCaptions=new Set();
   const firstChapterByEdition={};
   const readApi=async url=>JSON.parse(await fs.readFile(path.join(root,url),'utf8'));
   async function readerProbe(entry, lang) {
@@ -118,6 +120,47 @@ try {
         assert.equal(info.verseDir,info.verseLang?.endsWith('-Arab')?'rtl':'ltr',url+' Sanskrit direction must match its script');
         assert.equal(info.meaningDirection,'rtl',url+' meaning must read RTL');
         assert.equal(info.verseAnchor,selector,url+' verse link target');
+      }
+      if(script){
+        const reference=url.match(/\/khanda-(\d+)\/(\d+)\/$/);
+        assert.ok(reference,url+' missing chapter reference');
+        const plates=artwork[reference[1]+'.'+reference[2]]||[];
+        const captionPath=path.join('redesign','content','illustration-captions',lang,reference[1],reference[2]+'.json');
+        const localized=existsSync(captionPath)?JSON.parse(await fs.readFile(captionPath,'utf8')):{};
+        const art=await page.$$eval('.story-art',figures=>figures.map(f=>{
+          const image=f.querySelector('img');
+          return {file:image?.getAttribute('src')?.split('/').pop(),alt:image?.getAttribute('alt'),
+            caption:f.querySelector('figcaption')?.textContent,lang:f.lang,dir:f.dir,
+            status:f.getAttribute('data-caption-status'),after:Number(f.getAttribute('data-after-verse'))};
+        }));
+        assert.equal(art.length,plates.length,url+' artwork count');
+        for(const p of plates){
+          const f=art.find(i=>i.file===p.file);
+          assert.ok(f,url+' missing '+p.file);
+          assert.equal(f.lang,lang,url+' artwork language');
+          assert.equal(f.dir,rtl?'rtl':'ltr',url+' artwork direction');
+          assert.equal(f.after,p.end,url+' changed artwork placement');
+          if(lang==='kn'){
+            assert.equal(f.status,'original',url);
+            assert.equal(f.alt,p.titleKn,url);
+            assert.equal(f.caption,p.captionKn,url);
+          }else{
+            const translation=localized[p.file]??p.translations?.[lang];
+            assert.ok(f.caption?.trim(),url+' empty caption');
+            assert.doesNotMatch(f.caption+f.alt,/[\u0c80-\u0cff]/u,url+' Kannada artwork text in '+lang);
+            if(translation){
+              assert.equal(f.status,'translated',url);
+              assert.equal(f.alt,translation.alt,url);
+              assert.equal(f.caption,translation.caption,url);
+            }else{
+              missingArtCaptions.add(lang+':'+p.file);
+              assert.equal(f.status,'fallback',url);
+              assert.equal(f.alt,'',url+' fallback decorative alt');
+              const ref=p.start===p.end?String(p.start):p.start+'–'+p.end;
+              assert.ok(f.caption.endsWith(' '+ref),url+' incorrect localized verse range');
+            }
+          }
+        }
       }
       if (width===320) {
         await page.addScriptTag({path:axePath});
@@ -527,6 +570,9 @@ try {
       assert.equal(b.toString(),magic,name);
     } finally { await f.close(); }
   }
+  console.log('Artwork caption coverage: '+missingArtCaptions.size+' untranslated plate/locale pairs use localized verse-only fallback.');
+  if(missingArtCaptions.size) console.warn('Untranslated artwork captions: '+[...missingArtCaptions].sort().join(', '));
+  if(allTranslations) assert.equal(missingArtCaptions.size,0,'Every published translated reader must have localized artwork captions: '+[...missingArtCaptions].sort().join(', '));
   if(allTranslations) console.log('Checked '+additionalRoutes.length+' additional translated chapters at 320 CSS px with axe.');
   console.log('Checked '+routes.length+' routes at five widths, automated accessibility, keyboard and consent controls, saved verse, and downloads.');
 } finally {
