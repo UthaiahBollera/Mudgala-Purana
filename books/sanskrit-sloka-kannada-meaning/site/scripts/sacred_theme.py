@@ -42,7 +42,7 @@ def theme_header(s, route, lang, reader):
         return (rl+''.join(vals)) if mobile else ''.join(vals)+rl
     header=(f'<header class="header home-header sacred-masthead"><div class="header-inner">'
             f'<a class="brand mast-brand" href="/"><span class="brand-symbol mast-icon"><img src="{ASSETS}ganesha-mark.svg" alt="" width="44" height="44"></span><span><strong>{brand}</strong><small>{escape(caption)}</small></span></a>'
-            f'<nav class="home-nav" aria-label="{escape(label(lang,"ಮುಖ್ಯ ಸಂಚರಣೆ","Main navigation"),quote=True)}">{nav()}</nav>'+ (f'<a id="reader-languages" class="reader-language-shortcut" href="/#languages" aria-label="{escape(label(lang,"ಭಾಷೆಗಳು","Languages"),quote=True)}"><span class="reader-language-text">{escape(label(lang,"ಭಾಷೆಗಳು","Languages"))}</span><span class="reader-language-glyph" aria-hidden="true">文<small>A</small></span></a>' if reader else '')+
+            f'<nav class="home-nav" aria-label="{escape(label(lang,"ಮುಖ್ಯ ಸಂಚರಣೆ","Main navigation"),quote=True)}">{nav()}</nav>'+ (f'<a id="reader-languages" class="reader-language-shortcut" href="/#languages" aria-label="{escape(label(lang,"ಭಾಷೆಗಳು","Languages"),quote=True)}"><span class="reader-language-text">{escape(label(lang,"ಭಾಷೆಗಳು","Languages"))}</span><span class="reader-language-glyph" aria-hidden="true"></span></a>' if reader else '')+
             '<button class="menu-button" id="menu-button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Menu"><span></span><span></span><span></span></button></div>'
             f'<nav class="mobile-menu" id="mobile-menu" aria-label="{escape(label(lang,"ಮುಖ್ಯ ಸಂಚರಣೆ","Navigation"),quote=True)}" hidden>{nav(True)}</nav></header>')
     # Preserve original reader language-selector link ID and handling on small screens.
@@ -127,7 +127,7 @@ def reader_page(s,route,lang):
         f'<a class="reader-contents-link" href="{directory}" aria-label="{contents}" title="{contents}"><span class="reader-contents-icon" aria-hidden="true"></span><span class="reader-contents-label">{contents}</span></a>'
         '<div class="reader-position-copy"><span class="reader-position-chapter"></span><span class="reader-position-count"><span class="reader-position-verse"></span><span class="reader-position-total"></span></span></div>'
         f'<button type="button" class="reader-options-toggle" aria-label="{options}" title="{options}" aria-expanded="false" aria-controls="reader-options"><span class="reader-aa" aria-hidden="true">Aa</span><span class="reader-options-label">{options}</span></button>'
-        f'<button type="button" class="reader-focus-toggle" aria-pressed="false" aria-label="{focus}" title="{focus}"><span aria-hidden="true">⛶</span></button>'
+        f'<button type="button" class="reader-focus-toggle" aria-pressed="false" aria-label="{focus}" title="{focus}"><span class="reader-focus-icon" aria-hidden="true"></span></button>'
         '<div class="reader-position-track" aria-hidden="true"><div class="reader-position-fill"></div></div></div>')
     s,n=re.subn(r'<div class="reader-position" aria-hidden="true" hidden>.*?</div>', '',s,count=1,flags=re.S)
     assert n==1,route

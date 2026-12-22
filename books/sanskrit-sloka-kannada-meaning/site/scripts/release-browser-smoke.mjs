@@ -131,6 +131,9 @@ try {
         await feature.goto(url,{waitUntil:'load'});
         await feature.waitForSelector('.chapter-audio-dock:not([hidden])',{visible:true});
         await feature.waitForSelector('.reader-position:not([hidden])',{visible:true});
+        assert.ok(await feature.$eval('.reader-position-verse',e=>e.textContent.trim().length>0));
+        assert.ok(await feature.$eval('.reader-focus-icon',e=>e.getBoundingClientRect().width>16&&getComputedStyle(e).backgroundImage.includes('linear-gradient')));
+        assert.ok(await feature.$eval('.reader-language-glyph',e=>e.getBoundingClientRect().width>16&&getComputedStyle(e).borderRadius==='50%'));
         const sizes=await feature.evaluate(()=>{
           const r=s=>document.querySelector(s).getBoundingClientRect();
           const controls=['.reader-contents-link','.reader-options-toggle','.reader-focus-toggle','.chapter-audio-prev','.chapter-audio-toggle','.chapter-audio-next','.chapter-audio-minimize','.chapter-audio-speed'];

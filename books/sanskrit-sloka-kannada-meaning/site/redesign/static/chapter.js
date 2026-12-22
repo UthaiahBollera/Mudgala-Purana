@@ -289,5 +289,7 @@
   pane.addEventListener('scroll',queueSave,{passive:true});
   window.addEventListener('scroll',()=>{if(pageScroll())queueSave();},{passive:true});
   window.addEventListener('pagehide',savePosition);
+  // Fill the position immediately, before the first paint or audio initialization.
+  savePosition(anchor()||anchors[0]?.id);
   requestAnimationFrame(()=>{if(anchor()){align(anchor());savePosition(anchor());}else queueSave();});
 })();

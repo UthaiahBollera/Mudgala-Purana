@@ -271,8 +271,9 @@ html:has(.reader-page){scroll-padding-block-start:var(--reader-sticky-offset,120
   .reader-page .sacred-masthead .menu-button span{background:white!important}
   .reader-page .reader-language-shortcut{display:grid;place-items:center;width:44px;height:44px;flex:none;color:white;border:1px solid #9db8ac;border-radius:8px}
   .reader-page .reader-language-text{display:none}
-  .reader-page .reader-language-glyph{display:flex;align-items:baseline;font:650 1rem/1 var(--sans);gap:1px}
-  .reader-page .reader-language-glyph small{font-size:.8rem;line-height:1;color:inherit}
+  .reader-page .reader-language-glyph{display:block;position:relative;width:20px;height:20px;border:1.6px solid currentColor;border-radius:50%}
+  .reader-page .reader-language-glyph:before{content:"";position:absolute;inset-block:-1px;inset-inline:4px;border:1px solid currentColor;border-radius:50%}
+  .reader-page .reader-language-glyph:after{content:"";position:absolute;inset-inline:0;top:50%;border-top:1px solid currentColor}
   .reader-page .reader-position:not([hidden]){width:100%;display:flex;gap:5px;min-height:56px;padding:5px 10px 7px;background:var(--surface);align-items:center}
   .reader-page .reader-contents-link{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:44px;max-width:64px;min-height:44px;padding:3px 4px;color:var(--green);font:650 .65rem/1.15 var(--sans);text-align:center}
   .reader-page .reader-contents-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -310,3 +311,14 @@ html:has(.reader-page){scroll-padding-block-start:var(--reader-sticky-offset,120
   .reader-page .reader-content{padding-inline:13px}
 }
 @media print{.reader-options-scrim,.reader-sheet-heading{display:none!important}}
+
+/* Font-independent focus icon; the shape stays legible in every script. */
+.reader-focus-icon{display:block;width:19px;height:19px;background:
+  linear-gradient(currentColor,currentColor) left top/7px 2px no-repeat,
+  linear-gradient(currentColor,currentColor) left top/2px 7px no-repeat,
+  linear-gradient(currentColor,currentColor) right top/7px 2px no-repeat,
+  linear-gradient(currentColor,currentColor) right top/2px 7px no-repeat,
+  linear-gradient(currentColor,currentColor) left bottom/7px 2px no-repeat,
+  linear-gradient(currentColor,currentColor) left bottom/2px 7px no-repeat,
+  linear-gradient(currentColor,currentColor) right bottom/7px 2px no-repeat,
+  linear-gradient(currentColor,currentColor) right bottom/2px 7px no-repeat}
