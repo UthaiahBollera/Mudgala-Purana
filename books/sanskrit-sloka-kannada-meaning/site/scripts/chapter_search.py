@@ -44,8 +44,9 @@ def attach(s,route,code,names):
         items.append(f'<li data-khanda="{k}" data-chapter="{c}"><a href="{path}">{escape(caption)}</a></li>')
     if not items:return s
     block=(f'<section class="chapter-search" data-khanda-label="{escape(khanda,quote=True)}" data-chapter-label="{escape(chapter,quote=True)}" hidden><label for="chapter-search-input">{label}</label>'
-           f'<input id="chapter-search-input" type="search" autocomplete="off" placeholder="{hint} (1.12)">'
+           f'<div class="chapter-search-field"><input id="chapter-search-input" type="search" autocomplete="off" placeholder="{hint} (1.12)"></div>'
            f'<p class="chapter-search-status" role="status" data-empty="{empty}" data-results="{results}"></p>'
            '<ul class="chapter-search-results" hidden></ul><template id="chapter-search-index">'
            +''.join(items)+'</template></section>')
     return s.replace('<ol class="crawlable-list">',block+'<ol class="crawlable-list">',1).replace('</head>','<script defer src="/redesign-assets/chapter-search.js"></script></head>',1)
+

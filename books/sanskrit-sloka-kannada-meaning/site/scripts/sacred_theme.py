@@ -37,8 +37,9 @@ def theme_header(s, route, lang, reader):
         for dest,kn,en,hook in links:
             if 'id=' in hook:hook=' data-reader-languages'
             cl='nav-link' if not mobile else ''
-            vals.append(f'<a class="{cl}" href="{dest}"{hook}{(" aria-current=\"page\"" if dest==route else "")}>{escape(label(lang,kn,en))}</a>')
-        rl=f'<a class="primary nav-read mast-read" href="{read}">{escape(label(lang,"ಓದಿ","Read online"))}</a>'
+            icon={'Chapters':'list','Languages':'globe','Downloads':'download','Buy':'bag','About the Purana':'info','Our Mission':'heart'}[en]
+            vals.append(f'<a class="{cl}" href="{dest}" data-ui-icon="{icon}"{hook}{(" aria-current=\"page\"" if dest==route else "")}>{escape(label(lang,kn,en))}</a>')
+        rl=f'<a class="primary nav-read mast-read" href="{read}" data-ui-icon="book">{escape(label(lang,"ಓದಿ","Read online"))}</a>'
         return (rl+''.join(vals)) if mobile else ''.join(vals)+rl
     header=(f'<header class="header home-header sacred-masthead"><div class="header-inner">'
             f'<a class="brand mast-brand" href="/"><span class="brand-symbol mast-icon"><img src="{ASSETS}ganesha-mark.svg" alt="" width="44" height="44"></span><span><strong>{brand}</strong><small>{escape(caption)}</small></span></a>'
@@ -153,5 +154,6 @@ def apply(s,route):
     else:s=page(s,route,lang)
     s=theme_header(s,route,lang,reader)
     if not reader:s=foot(s,lang,route)
-    links=''.join(f'<link rel="stylesheet" href="{ASSETS}{f}">' for f in ('sacred-reference.css','sacred-home.css','sacred-library.css','sacred-integration.css'))
+    links=''.join(f'<link rel="stylesheet" href="{ASSETS}{f}">' for f in ('sacred-reference.css','sacred-home.css','sacred-library.css','sacred-integration.css','ui-icons.css'))
     return s.replace('</head>',links+f'<script defer src="{ASSETS}sacred-theme.js"></script></head>',1)
+

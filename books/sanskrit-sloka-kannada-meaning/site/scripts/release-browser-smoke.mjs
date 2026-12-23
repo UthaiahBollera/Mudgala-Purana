@@ -89,12 +89,50 @@ try {
   // Targeted tests for the new reader features, before the broader release walk.
   const feature=await browser.newPage();
   try {
+    // The shared vector icon vocabulary is available without external fonts or JS.
+    const icon=async (selector,pseudo='::before')=>feature.$eval(selector,(el,p)=>{
+      const style=getComputedStyle(el,p);
+      return {mask:style.maskImage||style.webkitMaskImage,visible:style.display!=='none'&&parseFloat(style.width)>10};
+    },pseudo);
+    const hasIcon=async (selector,pseudo)=>{
+      const value=await icon(selector,pseudo);
+      assert.ok(value.visible&&value.mask.includes('data:image/svg+xml'),selector+' missing icon');
+      return value.mask;
+    };
+    for(const width of [320,390,1440]){
+      await feature.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      await feature.goto(origin+'/',{waitUntil:'load'});
+      for(const selector of ['.hero-primary','.library-listen','.hero-secondary[href="/downloads/"]','.language-search'])await hasIcon(selector);
+      await hasIcon('a[data-edition="en"] [data-language-action]','::after');
+      assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      if(width===390||width===1440)await capture(feature,'icons-'+width+'-home');
+      if(width<500){
+        await feature.click('#menu-button');
+        assert.equal(await feature.$$eval('#mobile-menu a[data-ui-icon]',els=>els.filter(e=>{
+          const css=getComputedStyle(e,'::before');return css.display!=='none'&&css.maskImage.includes('data:image/svg+xml');
+        }).length),7);
+        assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+        if(width===390)await capture(feature,'icons-390-menu');
+        await feature.keyboard.press('Escape');
+      }else{
+        await hasIcon('.home-nav [data-ui-icon="list"]');
+        await hasIcon('.home-nav [data-ui-icon="book"]');
+      }
+      await feature.goto(origin+'/downloads/',{waitUntil:'load'});
+      const pdfView=await hasIcon('#khanda-downloads a[href$=".pdf"]:not([download])');
+      const pdfDownload=await hasIcon('#khanda-downloads a[href$=".pdf"][download]');
+      assert.notEqual(pdfView,pdfDownload,'view and download icons must be distinguishable');
+      assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      if(width===390)await capture(feature,'icons-390-downloads');
+    }
     for(const width of [320,1280]){
       await feature.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
       for(const [code,query] of [['en','1.1'],['kn','೧.೧'],['ar','١.١']]){
         const base='/'+code+'/mudgala-purana/';
         await feature.goto(origin+base+'chapters/',{waitUntil:'load'});
         await feature.waitForSelector('#chapter-search-input',{visible:true});
+        await hasIcon('.chapter-search-field');
+        await hasIcon('.crawlable-list a');
         const search='#chapter-search-input';
         await feature.type(search,query);
         assert.deepEqual(await feature.$$eval('.chapter-search-results a',as=>as.map(a=>a.pathname)),[base+'khanda-1/1/']);
@@ -134,6 +172,8 @@ try {
         assert.ok(await feature.$eval('.reader-position-verse',e=>e.textContent.trim().length>0));
         assert.ok(await feature.$eval('.reader-focus-icon',e=>e.getBoundingClientRect().width>16&&getComputedStyle(e).backgroundImage.includes('linear-gradient')));
         assert.ok(await feature.$eval('.reader-language-glyph',e=>e.getBoundingClientRect().width>16&&getComputedStyle(e).borderRadius==='50%'));
+        for(const selector of ['.chapter-audio-prev','.chapter-audio-next','.chapter-audio-toggle','.chapter-audio-minimize','.audio-follow-icon','.verse-audio-play','.reader-pagination .chapter-index'])await hasIcon(selector);
+        assert.notEqual(await hasIcon('.chapter-audio-prev'),await hasIcon('.chapter-audio-next'));
         const sizes=await feature.evaluate(()=>{
           const r=s=>document.querySelector(s).getBoundingClientRect();
           const controls=['.reader-contents-link','.reader-options-toggle','.reader-focus-toggle','.chapter-audio-prev','.chapter-audio-toggle','.chapter-audio-next','.chapter-audio-minimize','.chapter-audio-speed'];
@@ -149,6 +189,8 @@ try {
         await feature.click('.reader-options-toggle');
         assert.equal(await feature.$eval('#reader-options',e=>e.getAttribute('aria-modal')),'true');
         assert.equal(await feature.$eval('#reader-options .reader-options-close',e=>e===document.activeElement),true);
+        await hasIcon('.reader-options-close');
+        await hasIcon('.sacred-picker label[for="reading-language"]');
         assert.equal(await feature.$eval('.reader-scroller',e=>e.inert),true);
         assert.ok(await feature.$eval('#reader-options',e=>{const b=e.getBoundingClientRect();return b.bottom<=innerHeight+1&&b.top>=0&&b.width<=innerWidth+1;}));
         if(width===390)await capture(feature,code+'-390-options');
@@ -170,12 +212,15 @@ try {
     await feature.goto(origin+'/en/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001',{waitUntil:'load'});
     await feature.waitForSelector('.chapter-audio-dock:not([hidden])',{visible:true});
     await feature.waitForFunction(()=>document.querySelector('#sacred-jump')?.value==='kh01-ch001-v001');
+    const playIcon=await hasIcon('.chapter-audio-toggle');
     await feature.click('.chapter-audio-toggle');
     await feature.waitForFunction(()=>{
       const a=document.querySelector('.chapter-audio-dock audio');
       return a&&!a.paused&&Number.isFinite(a.duration)&&a.currentTime>0;
     },{timeout:15000});
     assert.equal(await feature.$eval('.chapter-audio-dock',e=>e.dataset.currentVerse),'kh01-ch001-v001');
+    await feature.waitForSelector('.chapter-audio-toggle[aria-pressed="true"]');
+    assert.notEqual(await hasIcon('.chapter-audio-toggle'),playIcon,'playing state must show pause icon');
     await feature.select('.chapter-audio-dock select','1.5');
     assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.playbackRate),1.5);
     await feature.$eval('.chapter-audio-dock audio',a=>{a.currentTime=Math.max(0,a.duration-.15);});
@@ -769,3 +814,4 @@ try {
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));
 }
+
