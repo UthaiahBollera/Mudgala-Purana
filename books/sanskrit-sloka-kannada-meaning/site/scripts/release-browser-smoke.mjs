@@ -123,6 +123,48 @@ try {
       }
     }
   }finally{await directory.close();}
+  // The reported Android failure was specific to legacy Kannada delimiters in
+  // Khanda 9 Chapter 1. Exercise actual source and rendered glyphs plus fresh
+  // navigation at narrow phone/desktop widths; the API remains authoritative.
+  const kannadaPunctuation=await browser.newPage();
+  try {
+    const doc=await readApi('/api/v1/editions/kn/khandas/9/chapters/1.json');
+    assert.equal(doc.verses.length,57);
+    const convert=s=>s.replaceAll('\u0ce4','।').replaceAll('\u0ce5','॥');
+    assert.ok(doc.verses.slice(0,2).every(v=>/[\u0ce4\u0ce5]/.test(v.sanskrit['sa-Knda'])));
+    for(const width of [320,390,1440]){
+      await kannadaPunctuation.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      await kannadaPunctuation.goto('about:blank');
+      await kannadaPunctuation.goto(origin+doc.webUrl,{waitUntil:'load'});
+      await kannadaPunctuation.waitForSelector('.reader-position:not([hidden])');
+      const result=await kannadaPunctuation.evaluate(async ids=>{
+        const faces=await document.fonts.load('24px "Tiro Kannada"','ಶ್ಲೋಕ । ॥');
+        await document.fonts.ready;
+        const box=s=>document.querySelector(s).getBoundingClientRect();
+        const title=document.querySelector('.chapter-title');
+        const verses=[...document.querySelectorAll('#chapter-content p[lang="sa-Knda"]')];
+        return {text:ids.map(id=>document.querySelector('#'+id+' p[lang="sa-Knda"]').textContent.trim()),
+          invalid:verses.some(v=>/[\u0ce4\u0ce5\ufffd]/.test(v.textContent)),
+          font:getComputedStyle(verses[0]).fontFamily,
+          loaded:faces.some(face=>face.family.includes('Tiro Kannada')&&face.status==='loaded'),
+          title:box('.chapter-title').toJSON(),headerBottom:box('.sacred-masthead').bottom,
+          barBottom:box('.reader-position').bottom,titleLine:parseFloat(getComputedStyle(title).lineHeight),
+          titleSize:parseFloat(getComputedStyle(title).fontSize),overflow:document.documentElement.scrollWidth>innerWidth+1};
+      },doc.verses.slice(0,2).map(v=>v.anchor));
+      assert.deepEqual(result.text,doc.verses.slice(0,2).map(v=>convert(v.sanskrit['sa-Knda'])));
+      assert.ok(!result.invalid&&!result.overflow&&result.loaded&&result.font.startsWith('"Tiro Kannada"'),JSON.stringify(result));
+      assert.ok(result.title.height>0&&result.title.top>=Math.max(result.headerBottom,result.barBottom)-1&&result.title.bottom<844&&result.titleLine>=result.titleSize*1.4,JSON.stringify(result));
+      if(width===390)await capture(kannadaPunctuation,'kn-390-kh9-ch1-danda');
+      const anchor=doc.verses[1].anchor;
+      await kannadaPunctuation.goto(origin+doc.webUrl+'#'+anchor,{waitUntil:'load'});
+      await kannadaPunctuation.waitForFunction(id=>{
+        const v=document.getElementById(id), bar=document.querySelector('.reader-position');
+        return v&&bar&&v.getBoundingClientRect().top>=bar.getBoundingClientRect().bottom-1&&v.getBoundingClientRect().top<innerHeight-70;
+      },{timeout:5000},anchor);
+      assert.equal(new URL(kannadaPunctuation.url()).hash,'#'+anchor);
+      assert.equal(await kannadaPunctuation.$eval('#'+anchor+' p[lang="sa-Knda"]',v=>v.textContent.trim()),convert(doc.verses[1].sanskrit['sa-Knda']));
+    }
+  } finally {await kannadaPunctuation.close();}
   // Targeted tests for the new reader features, before the broader release walk.
   const feature=await browser.newPage();
   try {
