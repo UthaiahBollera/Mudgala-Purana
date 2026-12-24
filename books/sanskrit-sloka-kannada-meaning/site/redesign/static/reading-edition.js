@@ -3,7 +3,7 @@ window.readingEdition=(()=>{
   const book='/kn/mudgala-purana/',key='mudgala.reading-language',progress='mudgala.reading-position.v1';
   const versePattern=/^kh\d{2}-ch\d{3}-[a-z]?v\d+$/;
   const chapterPath=/^\/([a-z]{2,3})\/mudgala-purana\/khanda-([1-9])\/([1-9]\d?)\/$/;
-  const labels={kn:'ಓದುವುದನ್ನು ಮುಂದುವರಿಸಿ',en:'Continue reading',hi:'पढ़ना जारी रखें',sa:'पठनम् अनुवर्तयतु',es:'Seguir leyendo',de:'Weiterlesen',pt:'Continuar a leitura',ja:'続きを読む',mr:'वाचन सुरू ठेवा',gu:'વાંચન ચાલુ રાખો'};
+  const labels={kn:'ಓದುವುದನ್ನು ಮುಂದುವರಿಸಿ',en:'Continue reading',hi:'पढ़ना जारी रखें',sa:'पठनम् अनुवर्तयतु',es:'Seguir leyendo',de:'Weiterlesen',pt:'Continuar a leitura',ja:'続きを読む',mr:'वाचन सुरू ठेवा',gu:'વાંચન ચાલુ રાખો',fr:'Continuer la lecture',ta:'தொடர்ந்து படிக்கவும்',te:'చదవడం కొనసాగించండి',ru:'Продолжить чтение',zh:'继续阅读',ar:'متابعة القراءة',ml:'വായന തുടരുക',as:'পঢ়া অব্যাহত ৰাখক',or:'ପଢ଼ିବା ଜାରି ରଖନ୍ତୁ'};
   function read(k){try{return localStorage.getItem(k);}catch{return null;}}
   function write(k,v){try{localStorage.setItem(k,v);}catch{}}
   function validPosition(code,value){

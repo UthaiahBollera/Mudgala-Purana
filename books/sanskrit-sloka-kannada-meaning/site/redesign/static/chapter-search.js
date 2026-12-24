@@ -17,6 +17,11 @@
         if(/^\d+$/.test(tail))return entry[key]===Number(tail);
       }
     }
+    // Chinese and Japanese also use the native ordinal form 第10章 (NFKC handles full-width digits).
+    if (/^(?:zh|ja)(?:-|$)/.test(document.documentElement.lang)) {
+      const ordinal=/^(?:第\s*)?(\d+)\s*章$/.exec(query);
+      if(ordinal)return entry.c===Number(ordinal[1]);
+    }
     const reference=/^(\d+)\s*[.:/ ]\s*(\d+)$/.exec(query);
     if(reference)return entry.k===Number(reference[1])&&entry.c===Number(reference[2]);
     if(/^\d+$/.test(query))return entry.c===Number(query);

@@ -86,6 +86,43 @@ try {
     await p.evaluate(async()=>{await document.fonts.ready;});
     await p.screenshot({path:path.join(screenshotDir,name+'.png')});
   }
+  // A mixed-script volume label must be one flex item, not three squeezed
+  // text/bdi/text items. Check all actual published Khanda links and the label
+  // structure at phone and desktop widths before exercising reader controls.
+  const directory=await browser.newPage();
+  try {
+    for(const width of [320,390,1440]){
+      await directory.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      for(const code of ['kn','en','ja','ar']){
+        const edition=catalog.editions.find(e=>e.code===code);
+        assert.ok(edition,code+' is missing from the published catalog');
+        const editionInfo=await readApi(edition.apiUrl);
+        await directory.goto(origin+'/'+code+'/mudgala-purana/chapters/',{waitUntil:'load'});
+        await directory.evaluate(()=>document.fonts.ready);
+        const labels=await directory.$$eval('.crawlable-list a',anchors=>anchors.map(a=>{
+          const spans=a.querySelectorAll(':scope > .volume-link-label');
+          const label=spans[0];
+          return {href:a.pathname,spans:spans.length,
+            strayText:[...a.childNodes].some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim()),
+            bidi:!!label&&label.querySelectorAll('bdi').length===1,
+            complete:!!label&&a.textContent===label.textContent,
+            wrap:label?getComputedStyle(label).overflowWrap:'',
+            wordBreak:label?getComputedStyle(label).wordBreak:'',
+            contained:!!label&&label.getBoundingClientRect().width<=a.getBoundingClientRect().width+1};
+        }));
+        assert.ok(labels.length,code+' has no Khanda links');
+        assert.deepEqual(labels.map(x=>x.href),editionInfo.khandas.map(k=>k.webUrl),code+' Khanda links changed');
+        for(const x of labels){
+          assert.equal(x.spans,1,x.href+' must have one label wrapper');
+          assert.ok(!x.strayText&&x.bidi&&x.complete&&x.contained,x.href+' fragmented/broken label');
+          assert.equal(x.wrap,'break-word',x.href+' should only break long words as a fallback');
+          assert.equal(x.wordBreak,'normal',x.href+' should preserve normal word boundaries');
+        }
+        assert.equal(await directory.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+        if(code==='kn'&&(width===390||width===1440))await capture(directory,'khanda-labels-'+code+'-'+width);
+      }
+    }
+  }finally{await directory.close();}
   // Targeted tests for the new reader features, before the broader release walk.
   const feature=await browser.newPage();
   try {
@@ -182,7 +219,7 @@ try {
         });
         assert.equal(sizes.overflow,false,code+' '+width+' overflow');
         assert.ok(sizes.header<=60&&sizes.bar<=70&&sizes.dock<=132,JSON.stringify(sizes));
-        assert.ok(sizes.verseTop<sizes.playerTop-100,JSON.stringify(sizes)+' scripture starts too late');
+        assert.ok(sizes.verseTop<sizes.playerTop-100,code+' '+width+' '+JSON.stringify(sizes)+' scripture starts too late');
         assert.equal(sizes.hidden,'none');
         for(const b of sizes.controls)assert.ok(b.w>=43.5&&b.h>=43.5,JSON.stringify(b)+' undersized '+code+' '+width);
         await capture(feature,code+'-'+width+'-reader');
@@ -207,11 +244,112 @@ try {
         await feature.click('.chapter-audio-minimize');
       }
     }
+    // A width transition must preserve the selected verse rather than keep
+    // the old physical scroll offset. This also covers the next language switch.
+    await feature.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+    await feature.goto(origin+'/ar/mudgala-purana/khanda-1/1/#kh01-ch001-v024',{waitUntil:'load'});
+    await feature.waitForFunction(()=>document.querySelector('#sacred-jump')?.value==='kh01-ch001-v024');
+    await feature.setViewport({width:320,height:844,isMobile:true,hasTouch:true});
+    await feature.waitForFunction(()=>{
+      const verse=document.querySelector('#kh01-ch001-v024'),bar=document.querySelector('.reader-position'),player=document.querySelector('.chapter-audio-dock');
+      if(!verse||!bar||!player)return false;
+      const r=verse.getBoundingClientRect();
+      return document.querySelector('#sacred-jump')?.value==='kh01-ch001-v024'&&r.top>=bar.getBoundingClientRect().bottom-2&&r.top<player.getBoundingClientRect().top;
+    },{timeout:5000});
+    assert.equal(new URL(feature.url()).hash,'#kh01-ch001-v024');
+    await feature.reload({waitUntil:'load'});
+    await feature.waitForFunction(()=>document.querySelector('#sacred-jump')?.value==='kh01-ch001-v024');
+    await feature.click('.reader-options-toggle');
+    await Promise.all([feature.waitForNavigation({waitUntil:'load'}),feature.select('#reading-language','kn')]);
+    assert.equal(new URL(feature.url()).pathname,'/kn/mudgala-purana/khanda-1/1/');
+    assert.equal(new URL(feature.url()).hash,'#kh01-ch001-v024');
+    // A true single-verse view uses the same canonical source nodes in every script.
+    for (const [width,code] of [[320,'ar'],[390,'kn'],[1440,'en']]){
+      await feature.evaluate(()=>localStorage.removeItem('mudgala.reader-settings.v1'));
+      await feature.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      await feature.goto(origin+'/'+code+'/mudgala-purana/khanda-1/1/#kh01-ch001-v004',{waitUntil:'load'});
+      const snapshot=()=>feature.evaluate(()=>{
+        const all=[...document.querySelectorAll('#chapter-content [id]')].filter(e=>/^kh\d{2}-ch\d{3}-[a-z]?v\d+$/.test(e.id));
+        return {all:all.map(e=>e.id),visible:all.filter(e=>e.getClientRects().length).map(e=>e.id),
+          text:all.map(e=>[e.id,[...e.querySelectorAll('p')].map(p=>p.textContent)]),
+          meanings:[...document.querySelectorAll('#chapter-content .meaning,#chapter-content [data-meaning-for]')].map(e=>e.textContent),
+          uncertainty:[...document.querySelectorAll('#chapter-content .reading-uncertain,#chapter-content article[id] p small')].map(e=>e.textContent),
+          art:[...document.querySelectorAll('#chapter-content .story-art img')].map(e=>[e.src,e.alt,e.closest('figure').querySelector('figcaption')?.textContent])};
+      });
+      await feature.waitForSelector('.reader-mode-strip:not([hidden])',{visible:true});
+      assert.equal(await feature.$eval('.reader-main-mode [data-mode="individual"]',e=>e.getAttribute('aria-pressed')),'true');
+      const source=await snapshot();
+      assert.ok(source.all.length>4);
+      assert.deepEqual(source.visible,source.all,'default chapter mode retains every source verse');
+      assert.equal(await feature.$('#chapter-content .packed-group'),null,'default chapter mode is paired, not grouped');
+      assert.equal((await feature.$$('.sacred-jump select')).length,1);
+      if(width<1024)await feature.click('.reader-options-toggle');
+      await feature.click('#reader-options [data-mode="study"]');
+      if(width<1024)await feature.keyboard.press('Escape');
+      await feature.waitForFunction(()=>document.body.classList.contains('reader-study'));
+      let studied=await snapshot();
+      assert.deepEqual(studied.all,source.all,'study must retain all canonical anchors');
+      assert.deepEqual(studied.text,source.text,'study must retain every source shloka');
+      assert.deepEqual(studied.meanings,source.meanings,'study must retain all meanings');
+      assert.deepEqual(studied.uncertainty,source.uncertainty);
+      assert.deepEqual(studied.art,source.art,'art and localized captions must be retained');
+      assert.deepEqual(studied.visible,['kh01-ch001-v004']);
+      await feature.click('[data-study-move="1"]');
+      assert.equal(new URL(feature.url()).hash,'#kh01-ch001-v005');
+      assert.deepEqual((await snapshot()).visible,['kh01-ch001-v005']);
+      await feature.reload({waitUntil:'load'});
+      await feature.waitForFunction(()=>document.body.classList.contains('reader-study'));
+      assert.deepEqual((await snapshot()).visible,['kh01-ch001-v005'],'reload restores mode and deep anchor');
+      await feature.click('[data-reader-text="meaning"]');
+      assert.equal(await feature.$eval('body',e=>e.dataset.readerText),'meaning');
+      assert.equal(await feature.$eval('#kh01-ch001-v005',e=>e.querySelector('p[lang^=sa]')?.getClientRects().length),0);
+      await feature.click('[data-reader-text="both"]');
+      // Source uncertainty remains visible in study and unchanged after switching.
+      if(code==='en'){
+        await feature.select('#sacred-jump','kh01-ch001-v040');
+        const uncertain=await snapshot();
+        assert.deepEqual(uncertain.visible,['kh01-ch001-v040']);
+        assert.deepEqual(uncertain.uncertainty,source.uncertainty);
+        assert.ok(await feature.$eval('#kh01-ch001-v040 small',e=>e.getClientRects().length>0));
+      }
+      if(code==='ar'){
+        assert.equal(await feature.$eval('html',e=>e.dir),'rtl');
+        assert.equal(await feature.$eval('#kh01-ch001-v005 .verse',e=>getComputedStyle(e).direction),'ltr');
+      }
+      assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      if(width<500)assert.equal(await feature.$eval('.reader-mode-strip',e=>getComputedStyle(e).borderRadius),'0px');
+      if(width<500)assert.ok(await feature.evaluate(id=>{
+        const verse=document.getElementById(id)?.querySelector('.verse,p[lang^=sa]'),
+          dock=document.querySelector('.chapter-audio-dock'),bar=document.querySelector('.reader-position');
+        if(!verse||!dock||!bar)return false;
+        const r=verse.getBoundingClientRect(),line=parseFloat(getComputedStyle(verse).lineHeight)||20;
+        return r.top>=bar.getBoundingClientRect().bottom-2&&r.top+line<=dock.getBoundingClientRect().top;
+      },(await snapshot()).visible[0]),code+' '+width+' at least one scripture line must be visible above the audio dock');
+      await capture(feature,code+'-'+width+'-study');
+      const readMode='.reader-main-mode [data-mode="individual"]';
+      assert.ok(await feature.$eval(readMode,e=>{
+        const r=e.getBoundingClientRect();
+        const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        return r.width>0&&r.height>=44&&hit&&(hit===e||e.contains(hit));
+      }),code+' '+width+' Read chapter must not be obscured by sticky navigation');
+      await feature.click(readMode);
+      assert.equal(new URL(feature.url()).pathname,'/'+code+'/mudgala-purana/khanda-1/1/','mode selection must not leave the chapter');
+      assert.equal(await feature.$eval(readMode,e=>e.getAttribute('aria-pressed')),'true');
+      assert.equal(await feature.$eval('body',e=>e.classList.contains('reader-study')),false);
+      const restored=await snapshot();
+      assert.deepEqual(restored.all,source.all,'chapter mode must retain canonical anchors');
+      assert.deepEqual(restored.visible,source.all);
+      await feature.evaluate(()=>localStorage.removeItem('mudgala.reader-settings.v1'));
+    }
     await feature.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
     // Real media playback rather than merely testing a button or mocked ended event.
     await feature.goto(origin+'/en/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001',{waitUntil:'load'});
     await feature.waitForSelector('.chapter-audio-dock:not([hidden])',{visible:true});
     await feature.waitForFunction(()=>document.querySelector('#sacred-jump')?.value==='kh01-ch001-v001');
+    await feature.click('.reader-options-toggle');
+    await feature.click('#reader-options [data-mode="study"]');
+    await feature.keyboard.press('Escape');
+    await feature.waitForSelector('.study-navigation:not([hidden])',{visible:true});
     const playIcon=await hasIcon('.chapter-audio-toggle');
     await feature.click('.chapter-audio-toggle');
     await feature.waitForFunction(()=>{
@@ -232,6 +370,7 @@ try {
     assert.equal(await feature.$eval('#kh01-ch001-v002',e=>e.hasAttribute('data-verse-playing')),true);
     assert.ok(await feature.$eval('#chapter-content',e=>!!e.querySelector('[data-audio-meaning]')));
     assert.equal(await feature.$eval('#sacred-jump',e=>e.value),'kh01-ch001-v002');
+    assert.deepEqual(await feature.$$eval('#chapter-content [id]',els=>els.filter(e=>/^kh\d{2}-ch\d{3}-[a-z]?v\d+$/.test(e.id)&&e.getClientRects().length).map(e=>e.id)),['kh01-ch001-v002'],'real continuous audio advances the study view');
     await capture(feature,'en-390-playing');
     await feature.click('.chapter-audio-prev');
     await feature.waitForFunction(()=>document.querySelector('.chapter-audio-dock').dataset.currentVerse==='kh01-ch001-v001'&&document.querySelector('.chapter-audio-toggle').getAttribute('aria-pressed')==='true');
@@ -245,6 +384,8 @@ try {
     await feature.click('.chapter-audio-toggle');
     await feature.waitForSelector('.chapter-audio-toggle[aria-pressed="false"]');
     assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.paused),true);
+    await feature.click('.reader-main-mode [data-mode="individual"]');
+    await feature.evaluate(()=>localStorage.removeItem('mudgala.reader-settings.v1'));
     console.log('PASS: mobile reading chrome (320/360/390), reading sheet, focus, chapter finder, real continuous audio, previous/next, seek, speed, and text following.');
   } finally {await feature.close();}
   const probeUrls=[...routes,...additionalRoutes].map(({url})=>url);
