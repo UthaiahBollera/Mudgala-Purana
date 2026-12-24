@@ -54,6 +54,7 @@ html:is([lang=kn],[lang=hi],[lang=sa],[lang=mr],[lang=gu],[lang=ta],[lang=te],[l
 .library-page .library-khanda-main .crawlable-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
 .library-page .crawlable-list li {min-width:0}
 .library-page .crawlable-list a {height:100%;min-block-size:52px;white-space:normal;text-decoration:underline;text-underline-offset:3px}
+.library-page .crawlable-list .volume-link-label {min-inline-size:0;overflow-wrap:break-word;word-break:normal}
 .library-page .chapter-search input {font-size:16px}
 .library-page .chapter-search-status:not(:empty) {margin-block:3px 7px}
 .library-page .chapter-search-results a {text-decoration:underline;text-underline-offset:3px}

@@ -86,6 +86,43 @@ try {
     await p.evaluate(async()=>{await document.fonts.ready;});
     await p.screenshot({path:path.join(screenshotDir,name+'.png')});
   }
+  // A mixed-script volume label must be one flex item, not three squeezed
+  // text/bdi/text items. Check all actual published Khanda links and the label
+  // structure at phone and desktop widths before exercising reader controls.
+  const directory=await browser.newPage();
+  try {
+    for(const width of [320,390,1440]){
+      await directory.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      for(const code of ['kn','en','ja','ar']){
+        const edition=catalog.editions.find(e=>e.code===code);
+        assert.ok(edition,code+' is missing from the published catalog');
+        const editionInfo=await readApi(edition.apiUrl);
+        await directory.goto(origin+'/'+code+'/mudgala-purana/chapters/',{waitUntil:'load'});
+        await directory.evaluate(()=>document.fonts.ready);
+        const labels=await directory.$$eval('.crawlable-list a',anchors=>anchors.map(a=>{
+          const spans=a.querySelectorAll(':scope > .volume-link-label');
+          const label=spans[0];
+          return {href:a.pathname,spans:spans.length,
+            strayText:[...a.childNodes].some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim()),
+            bidi:!!label&&label.querySelectorAll('bdi').length===1,
+            complete:!!label&&a.textContent===label.textContent,
+            wrap:label?getComputedStyle(label).overflowWrap:'',
+            wordBreak:label?getComputedStyle(label).wordBreak:'',
+            contained:!!label&&label.getBoundingClientRect().width<=a.getBoundingClientRect().width+1};
+        }));
+        assert.ok(labels.length,code+' has no Khanda links');
+        assert.deepEqual(labels.map(x=>x.href),editionInfo.khandas.map(k=>k.webUrl),code+' Khanda links changed');
+        for(const x of labels){
+          assert.equal(x.spans,1,x.href+' must have one label wrapper');
+          assert.ok(!x.strayText&&x.bidi&&x.complete&&x.contained,x.href+' fragmented/broken label');
+          assert.equal(x.wrap,'break-word',x.href+' should only break long words as a fallback');
+          assert.equal(x.wordBreak,'normal',x.href+' should preserve normal word boundaries');
+        }
+        assert.equal(await directory.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+        if(code==='kn'&&(width===390||width===1440))await capture(directory,'khanda-labels-'+code+'-'+width);
+      }
+    }
+  }finally{await directory.close();}
   // Targeted tests for the new reader features, before the broader release walk.
   const feature=await browser.newPage();
   try {
@@ -182,7 +219,7 @@ try {
         });
         assert.equal(sizes.overflow,false,code+' '+width+' overflow');
         assert.ok(sizes.header<=60&&sizes.bar<=70&&sizes.dock<=132,JSON.stringify(sizes));
-        assert.ok(sizes.verseTop<sizes.playerTop-100,JSON.stringify(sizes)+' scripture starts too late');
+        assert.ok(sizes.verseTop<sizes.playerTop-100,code+' '+width+' '+JSON.stringify(sizes)+' scripture starts too late');
         assert.equal(sizes.hidden,'none');
         for(const b of sizes.controls)assert.ok(b.w>=43.5&&b.h>=43.5,JSON.stringify(b)+' undersized '+code+' '+width);
         await capture(feature,code+'-'+width+'-reader');
@@ -207,6 +244,25 @@ try {
         await feature.click('.chapter-audio-minimize');
       }
     }
+    // A width transition must preserve the selected verse rather than keep
+    // the old physical scroll offset. This also covers the next language switch.
+    await feature.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+    await feature.goto(origin+'/ar/mudgala-purana/khanda-1/1/#kh01-ch001-v024',{waitUntil:'load'});
+    await feature.waitForFunction(()=>document.querySelector('#sacred-jump')?.value==='kh01-ch001-v024');
+    await feature.setViewport({width:320,height:844,isMobile:true,hasTouch:true});
+    await feature.waitForFunction(()=>{
+      const verse=document.querySelector('#kh01-ch001-v024'),bar=document.querySelector('.reader-position'),player=document.querySelector('.chapter-audio-dock');
+      if(!verse||!bar||!player)return false;
+      const r=verse.getBoundingClientRect();
+      return document.querySelector('#sacred-jump')?.value==='kh01-ch001-v024'&&r.top>=bar.getBoundingClientRect().bottom-2&&r.top<player.getBoundingClientRect().top;
+    },{timeout:5000});
+    assert.equal(new URL(feature.url()).hash,'#kh01-ch001-v024');
+    await feature.reload({waitUntil:'load'});
+    await feature.waitForFunction(()=>document.querySelector('#sacred-jump')?.value==='kh01-ch001-v024');
+    await feature.click('.reader-options-toggle');
+    await Promise.all([feature.waitForNavigation({waitUntil:'load'}),feature.select('#reading-language','kn')]);
+    assert.equal(new URL(feature.url()).pathname,'/kn/mudgala-purana/khanda-1/1/');
+    assert.equal(new URL(feature.url()).hash,'#kh01-ch001-v024');
     // A true single-verse view uses the same canonical source nodes in every script.
     for (const [width,code] of [[320,'ar'],[390,'kn'],[1440,'en']]){
       await feature.evaluate(()=>localStorage.removeItem('mudgala.reader-settings.v1'));

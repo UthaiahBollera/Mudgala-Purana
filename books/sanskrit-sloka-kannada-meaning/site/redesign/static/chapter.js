@@ -22,7 +22,8 @@
   const strip=document.querySelector('.reader-mode-strip'),studyNav=document.querySelector('.study-navigation');
   const studyCount=studyNav?.querySelector('.study-count'),studyButtons=[...document.querySelectorAll('[data-study-move]')];
   const textButtons=[...document.querySelectorAll('[data-reader-text]')];
-  let preferredAnchor=anchor();
+  let preferredAnchor=anchor(),lastReportedVerse='',layoutAnchor='',layoutSerial=0;
+  let viewportWidth=window.innerWidth;
   const script=document.querySelector('#shloka-script');
   let scriptValue=prefs.script==='deva'?'deva':'latin';
   const toolbar=document.querySelector('#reader-options'), toggle=document.querySelector('.reader-options-toggle');
@@ -55,6 +56,13 @@
   scrim?.addEventListener('click',()=>openOptions(false));
   window.addEventListener('resize',()=>{
     if(toggle?.getAttribute('aria-expanded')==='true'&&getComputedStyle(toggle).display==='none')openOptions(false);
+    // A width transition reflows every preceding verse, even if the scroll
+    // offset itself does not change. A mobile browser's height-only toolbar
+    // changes must not interrupt ordinary reading.
+    if(viewportWidth===window.innerWidth)return;
+    viewportWidth=window.innerWidth;
+    const id=mode==='study'?studyAnchor:(layoutAnchor||preferredAnchor||lastReportedVerse);
+    if(id&&(preferredAnchor||mode==='study'||scrollPosition()>headerOffset()+100))stabilizeAnchor(id);
   });
   function setFocus(on){
     const verse=visibleVerse(), scrolled=scrollPosition()>headerOffset()+100;
@@ -94,8 +102,22 @@
     document.documentElement.style.setProperty('--reader-sticky-offset', (headerOffset()+(position?.offsetHeight||0))+'px');
     document.documentElement.style.setProperty('--sacred-header-offset',headerOffset()+'px');
   }
+  function cancelLayoutAlignment(){layoutAnchor='';layoutSerial++;}
+  function stabilizeAnchor(id){
+    if(!locate(id)||!readingEdition.versePattern.test(id))return;
+    const serial=++layoutSerial;layoutAnchor=id;
+    const stillCurrent=()=>serial===layoutSerial&&layoutAnchor===id;
+    const reconcile=()=>{if(stillCurrent()){align(id);savePosition(id);}};
+    reconcile();
+    // Native hash restoration, sticky header sizing and reflow can finish on
+    // adjacent paints. Re-align the same anchor without restoring old content.
+    requestAnimationFrame(()=>{reconcile();requestAnimationFrame(()=>{
+      reconcile();if(stillCurrent())layoutAnchor='';
+    });});
+  }
   function align(id,focus=false){
     const x=locate(id);if(!x)return;
+    if(layoutAnchor&&layoutAnchor!==id)cancelLayoutAlignment();
     if(readingEdition.versePattern.test(id)){
       preferredAnchor=id;
       if(mode==='study')applyStudy(id);
@@ -106,6 +128,7 @@
   }
   function visibleVerse(){
     if(mode==='study')return studyAnchor||anchors[0]?.id||'';
+    if(layoutAnchor&&locate(layoutAnchor))return layoutAnchor;
     const top=readingTop()+12;
     // An intentional verse selection survives layout shifts and the browser
     // scrolling a verse's audio button into view. Actual reading scroll clears it.
@@ -126,6 +149,7 @@
   function savePosition(preferred){
     const verse=typeof preferred==='string'&&locate(preferred)&&readingEdition.versePattern.test(preferred)?preferred:visibleVerse();
     if(verse){
+      lastReportedVerse=verse;
       if(!listening)readingEdition.save(code,location.pathname,verse);
       const n=Number(verse.match(/v(\d+)$/)?.[1]);
       if(versePosition && n)versePosition.textContent=verseLabel+' '+number(n);
@@ -341,7 +365,7 @@
       align(id);savePosition(id);
     }
   });
-  const forgetSelection=()=>{if(mode!=='study')preferredAnchor='';document.dispatchEvent(new Event('mp-audio-follow-off'));};
+  const forgetSelection=()=>{cancelLayoutAlignment();if(mode!=='study')preferredAnchor='';document.dispatchEvent(new Event('mp-audio-follow-off'));};
   window.addEventListener('wheel',e=>{if(!e.target.closest?.('#reader-options,.chapter-audio-dock'))forgetSelection();},{passive:true});
   window.addEventListener('touchmove',e=>{if(!e.target.closest?.('#reader-options,.chapter-audio-dock'))forgetSelection();},{passive:true});
   document.addEventListener('keydown',e=>{
@@ -354,6 +378,12 @@
   window.addEventListener('scroll',()=>{if(pageScroll())queueSave();},{passive:true});
   window.addEventListener('pagehide',savePosition);
   // Fill the position immediately, before the first paint or audio initialization.
-  savePosition(anchor()||anchors[0]?.id);
-  requestAnimationFrame(()=>{if(anchor()){align(anchor());savePosition(anchor());}else queueSave();});
+  // A Listen entry opens at scripture, not at the introductory material or
+  // layout controls. The preface, artwork, and every verse stay in the DOM
+  // and can still be reached by scrolling up or opening reading options.
+  const entry=anchor()||anchors[0]?.id;
+  savePosition(entry);
+  if(listening&&entry&&readingEdition.versePattern.test(entry)){
+    stabilizeAnchor(entry);
+  }else requestAnimationFrame(()=>{if(anchor()){align(anchor());savePosition(anchor());}else queueSave();});
 })();

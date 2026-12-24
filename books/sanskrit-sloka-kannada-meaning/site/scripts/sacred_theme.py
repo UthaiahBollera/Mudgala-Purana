@@ -86,7 +86,10 @@ def page(s,route,lang):
         names = ('ವಕ್ರತುಂಡ','ಏಕದಂತ','ಮಹೋದರ','ಗಜಾನನ','ಲಂಬೋದರ','ವಿಕಟ','ವಿಘ್ನರಾಜ','ಧೂಮ್ರವರ್ಣ','ಯೋಗಚರಿತ') if lang=='kn' else (*NAMES[:8], 'Yogacharitam')
         def named(m):
             k=int(m[2])
-            return m[1]+m[3]+' · <bdi>'+escape(names[k-1])+'</bdi>'+m[4]
+            # Keep the full localized label in one flex item; the icon stays separate.
+            # Bidi isolation and the original visible label text are unchanged.
+            return (m[1]+'<span class="volume-link-label">'+m[3]+' · <bdi>'
+                    +escape(names[k-1])+'</bdi>'+m[4].removesuffix('</a>')+'</span></a>')
         s=re.sub(r'(<a href="/[a-z]{2,3}/mudgala-purana/khanda-([1-9])/">)([^<·]+)([^<]*</a>)',named,s)
         volume=re.search(r'khanda-([1-9])/$',route)
         if volume:
