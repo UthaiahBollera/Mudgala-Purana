@@ -122,7 +122,11 @@
       preferredAnchor=id;
       if(mode==='study')applyStudy(id);
     }
-    const target=mode==='study'&&studyNav&&!studyNav.hidden?studyNav:x;
+    // Study keeps its mode and text controls above the verse navigation. Aligning
+    // the lower navigation first can scroll the mode strip under the sticky
+    // masthead, making Read chapter and the display choices unclickable.
+    const studyTop=strip&&!strip.hidden?strip:studyNav;
+    const target=mode==='study'&&studyTop&&!studyTop.hidden?studyTop:x;
     setScroll(scrollPosition()+target.getBoundingClientRect().top-readingTop()-12);
     if(focus&&x.hasAttribute('tabindex'))x.focus({preventScroll:true});
   }

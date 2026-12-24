@@ -318,9 +318,27 @@ try {
       }
       assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
       if(width<500)assert.equal(await feature.$eval('.reader-mode-strip',e=>getComputedStyle(e).borderRadius),'0px');
+      if(width<500)assert.ok(await feature.evaluate(id=>{
+        const verse=document.getElementById(id)?.querySelector('.verse,p[lang^=sa]'),
+          dock=document.querySelector('.chapter-audio-dock'),bar=document.querySelector('.reader-position');
+        if(!verse||!dock||!bar)return false;
+        const r=verse.getBoundingClientRect(),line=parseFloat(getComputedStyle(verse).lineHeight)||20;
+        return r.top>=bar.getBoundingClientRect().bottom-2&&r.top+line<=dock.getBoundingClientRect().top;
+      },(await snapshot()).visible[0]),code+' '+width+' at least one scripture line must be visible above the audio dock');
       await capture(feature,code+'-'+width+'-study');
-      await feature.click('.reader-main-mode [data-mode="individual"]');
-      assert.deepEqual((await snapshot()).visible,source.all);
+      const readMode='.reader-main-mode [data-mode="individual"]';
+      assert.ok(await feature.$eval(readMode,e=>{
+        const r=e.getBoundingClientRect();
+        const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        return r.width>0&&r.height>=44&&hit&&(hit===e||e.contains(hit));
+      }),code+' '+width+' Read chapter must not be obscured by sticky navigation');
+      await feature.click(readMode);
+      assert.equal(new URL(feature.url()).pathname,'/'+code+'/mudgala-purana/khanda-1/1/','mode selection must not leave the chapter');
+      assert.equal(await feature.$eval(readMode,e=>e.getAttribute('aria-pressed')),'true');
+      assert.equal(await feature.$eval('body',e=>e.classList.contains('reader-study')),false);
+      const restored=await snapshot();
+      assert.deepEqual(restored.all,source.all,'chapter mode must retain canonical anchors');
+      assert.deepEqual(restored.visible,source.all);
       await feature.evaluate(()=>localStorage.removeItem('mudgala.reader-settings.v1'));
     }
     await feature.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
