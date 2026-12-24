@@ -1,22 +1,13 @@
 const field=document.querySelector('#find-language');
-const entries=[...document.querySelectorAll('#language-list li,#unavailable-language-list li')];
-const unpublished=document.querySelector('#language-unavailable');
-let searching=false,unpublishedWasOpen=false;
+const entries=[...document.querySelectorAll('#language-list li')];
 const fold=(s)=>s.normalize('NFD').replace(/(\p{Script=Latin})\p{Mark}+/gu,'$1').normalize('NFC').toLocaleLowerCase().trim();
 function render(){
-  const q=fold(field.value); let count=0,unavailable=0;
-  if(q&&!searching)unpublishedWasOpen=!!unpublished?.open;
+  const q=fold(field.value); let count=0;
   entries.forEach(el=>{
     const ok=fold(el.dataset.lang).includes(q);
     el.hidden=!ok;
-    if(ok){count++;if(el.dataset.available==='false')unavailable++;}
+    if(ok)count++;
   });
-  if(unpublished){
-    unpublished.hidden=!!q&&!unavailable;
-    if(q)unpublished.open=!!unavailable;
-    else if(searching)unpublished.open=unpublishedWasOpen;
-  }
-  searching=!!q;
   document.querySelector('#result-count').textContent=count+' '+(count===1?'language':'languages');
   document.querySelector('#empty').hidden=count>0;
 }
@@ -24,7 +15,7 @@ field.addEventListener('input',render);
 field.form.addEventListener('submit',e=>{e.preventDefault();render();});
 render();
 
-// A language visit from the reader carries its passage back to the edition.
+// Open the exact passage, saved position, or first available chapter directly.
 const context=new URL(location.href).searchParams;
 const chosen=readingEdition.choose(context.get('lang'));
 const passage=context.has('k')&&context.has('c')?context:null;
@@ -32,10 +23,11 @@ document.querySelectorAll('[data-edition]').forEach(link=>{
   const edition=readingEdition.choose(link.dataset.edition);
   if(!edition || edition.code!==link.dataset.edition)return;
   const exact=passage&&readingEdition.passage(edition,passage);
-  link.href=exact||new URL(link.dataset.editionPage,document.baseURI).href;
+  const saved=passage?null:readingEdition.resume(edition.code);
+  link.href=exact||saved||readingEdition.url(edition,passage);
   const hint=link.querySelector('[data-language-action]');
-  if(passage&&hint)hint.textContent=exact?'Read this passage':'Chapter not available';
-  if(passage&&!exact&&hint)hint.title='Open the edition to see its available chapters';
+  if(hint)hint.textContent=passage?(exact?'Read this passage':'Chapter not available'):(saved?'Continue reading':'Read online');
+  if(passage&&!exact&&hint)hint.title='Browse available chapters';
   link.addEventListener('click',()=>{
     if(passage?.get('listen')!=='1')readingEdition.remember(edition.code);
   });
@@ -64,6 +56,12 @@ if(saved&&place){
     place.hidden=false;
   }
 }
-if(chosen&&listen&&listen.dataset.audioEditions.split(' ').includes(chosen.code)){
-  listen.href='/'+chosen.code+'/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001';
+if(listen){
+  // No implicit Kannada choice; direct a new reader to the language picker.
+  if(chosen&&listen.dataset.audioEditions.split(' ').includes(chosen.code)){
+    listen.href='/'+chosen.code+'/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001';
+  }else{
+    listen.href='#languages';
+    listen.textContent='Choose a language to listen';
+  }
 }

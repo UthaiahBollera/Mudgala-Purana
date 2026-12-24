@@ -43,6 +43,11 @@ try {
     .map(url=>({url,selector:'main',lang:'en'}));
   const allTranslations=process.env.CHECK_ALL_TRANSLATED_CHAPTERS==='1';
   const additionalRoutes=[];
+  const aboutCodes=['en','kn','sa','hi','fr','ta','te','ru','zh','ar','ml','as','or','es','de','pt','ja','mr','gu','bn','pa','ur'];
+  const aboutPath=code=>code==='en'?'/about-the-purana/':'/'+code+'/about-the-purana/';
+  const artwork=JSON.parse(await fs.readFile(path.join('redesign','content','watercolor.json'),'utf8'));
+  const missingArtCaptions=new Set();
+  const firstChapterByEdition={};
   const readApi=async url=>JSON.parse(await fs.readFile(path.join(root,url),'utf8'));
   async function readerProbe(entry, lang) {
     const chapter=await readApi(entry.apiUrl);
@@ -55,6 +60,7 @@ try {
     assert.ok(info.khandas.length, edition.code);
     const firstVolume=await readApi(info.khandas[0].apiUrl);
     const first=firstVolume.chapters[0];
+    firstChapterByEdition[edition.code]=first.webUrl;
     routes.push({url:edition.webUrl,selector:'main',lang:edition.code});
     routes.push(await readerProbe(first,edition.code));
     if(!allTranslations||edition.code==='kn') continue;
@@ -66,6 +72,181 @@ try {
       }
     }
   }
+  // Language selection should open a readable chapter even without JavaScript.
+  await page.setJavaScriptEnabled(false);
+  await page.goto(origin+'/',{waitUntil:'load'});
+  assert.deepEqual(await page.$$eval('#language-list a[data-edition]',links=>Object.fromEntries(links.map(a=>[a.dataset.edition,a.pathname]))),firstChapterByEdition);
+  assert.equal(await page.$('#language-unavailable,#unavailable-language-list,#language-list [data-available="false"]'),null);
+  await page.setJavaScriptEnabled(true);
+  // Real phone screenshots are optional CI artifacts, not public site routes.
+  const screenshotDir=process.env.READER_SCREENSHOTS_DIR;
+  async function capture(p,name){
+    if(!screenshotDir)return;
+    await fs.mkdir(screenshotDir,{recursive:true});
+    await p.evaluate(async()=>{await document.fonts.ready;});
+    await p.screenshot({path:path.join(screenshotDir,name+'.png')});
+  }
+  // Targeted tests for the new reader features, before the broader release walk.
+  const feature=await browser.newPage();
+  try {
+    // The shared vector icon vocabulary is available without external fonts or JS.
+    const icon=async (selector,pseudo='::before')=>feature.$eval(selector,(el,p)=>{
+      const style=getComputedStyle(el,p);
+      return {mask:style.maskImage||style.webkitMaskImage,visible:style.display!=='none'&&parseFloat(style.width)>10};
+    },pseudo);
+    const hasIcon=async (selector,pseudo)=>{
+      const value=await icon(selector,pseudo);
+      assert.ok(value.visible&&value.mask.includes('data:image/svg+xml'),selector+' missing icon');
+      return value.mask;
+    };
+    for(const width of [320,390,1440]){
+      await feature.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      await feature.goto(origin+'/',{waitUntil:'load'});
+      for(const selector of ['.hero-primary','.library-listen','.hero-secondary[href="/downloads/"]','.language-search'])await hasIcon(selector);
+      await hasIcon('a[data-edition="en"] [data-language-action]','::after');
+      assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      if(width===390||width===1440)await capture(feature,'icons-'+width+'-home');
+      if(width<500){
+        await feature.click('#menu-button');
+        assert.equal(await feature.$$eval('#mobile-menu a[data-ui-icon]',els=>els.filter(e=>{
+          const css=getComputedStyle(e,'::before');return css.display!=='none'&&css.maskImage.includes('data:image/svg+xml');
+        }).length),7);
+        assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+        if(width===390)await capture(feature,'icons-390-menu');
+        await feature.keyboard.press('Escape');
+      }else{
+        await hasIcon('.home-nav [data-ui-icon="list"]');
+        await hasIcon('.home-nav [data-ui-icon="book"]');
+      }
+      await feature.goto(origin+'/downloads/',{waitUntil:'load'});
+      const pdfView=await hasIcon('#khanda-downloads a[href$=".pdf"]:not([download])');
+      const pdfDownload=await hasIcon('#khanda-downloads a[href$=".pdf"][download]');
+      assert.notEqual(pdfView,pdfDownload,'view and download icons must be distinguishable');
+      assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      if(width===390)await capture(feature,'icons-390-downloads');
+    }
+    for(const width of [320,1280]){
+      await feature.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      for(const [code,query] of [['en','1.1'],['kn','೧.೧'],['ar','١.١']]){
+        const base='/'+code+'/mudgala-purana/';
+        await feature.goto(origin+base+'chapters/',{waitUntil:'load'});
+        await feature.waitForSelector('#chapter-search-input',{visible:true});
+        await hasIcon('.chapter-search-field');
+        await hasIcon('.crawlable-list a');
+        const search='#chapter-search-input';
+        await feature.type(search,query);
+        assert.deepEqual(await feature.$$eval('.chapter-search-results a',as=>as.map(a=>a.pathname)),[base+'khanda-1/1/']);
+        assert.equal(await feature.$eval('.crawlable-list',el=>el.hidden),true);
+        await feature.$eval(search,el=>{el.value='zzz_no_match';el.dispatchEvent(new Event('input'));});
+        assert.equal(await feature.$$eval('.chapter-search-results a',as=>as.length),0);
+        await feature.$eval(search,el=>{el.value='';el.dispatchEvent(new Event('input'));});
+        assert.equal(await feature.$eval('.crawlable-list',el=>el.hidden),false);
+        assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+        await feature.goto(origin+base+'khanda-1/1/?listen=1#kh01-ch001-v004',{waitUntil:'load'});
+        await feature.waitForSelector('.reader-focus-toggle',{visible:true});
+        await feature.waitForSelector('.reader-position-verse');
+        const anchorBefore=await feature.$eval('#sacred-jump',e=>e.value);
+        await feature.click('.reader-focus-toggle');
+        assert.equal(await feature.$eval('.reader-focus-toggle',e=>e.getAttribute('aria-pressed')),'true');
+        assert.equal(await feature.$eval('.sacred-masthead',e=>getComputedStyle(e).display),'none');
+        assert.equal(await feature.$eval('.reader-toolbar',e=>getComputedStyle(e).display),'none');
+        await feature.click('.reader-options-toggle');
+        assert.notEqual(await feature.$eval('.reader-toolbar',e=>getComputedStyle(e).display),'none');
+        await feature.keyboard.press('Escape');
+        await feature.keyboard.press('Escape');
+        assert.equal(await feature.$eval('.reader-focus-toggle',e=>e.getAttribute('aria-pressed')),'false');
+        assert.notEqual(await feature.$eval('.sacred-masthead',e=>getComputedStyle(e).display),'none');
+        assert.ok(anchorBefore);
+        assert.equal(new URL(feature.url()).hash,'#kh01-ch001-v004');
+        assert.equal(await feature.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      }
+    }
+    // Inspect actual mobile reading chrome, sheet, focus and player geometry.
+    for(const width of [320,360,390]){
+      await feature.setViewport({width,height:844,isMobile:true,hasTouch:true});
+      for(const code of ['en','kn','ar']){
+        const url=origin+'/'+code+'/mudgala-purana/khanda-1/1/?listen=1';
+        await feature.goto(url,{waitUntil:'load'});
+        await feature.waitForSelector('.chapter-audio-dock:not([hidden])',{visible:true});
+        await feature.waitForSelector('.reader-position:not([hidden])',{visible:true});
+        assert.ok(await feature.$eval('.reader-position-verse',e=>e.textContent.trim().length>0));
+        assert.ok(await feature.$eval('.reader-focus-icon',e=>e.getBoundingClientRect().width>16&&getComputedStyle(e).backgroundImage.includes('linear-gradient')));
+        assert.ok(await feature.$eval('.reader-language-glyph',e=>e.getBoundingClientRect().width>16&&getComputedStyle(e).borderRadius==='50%'));
+        for(const selector of ['.chapter-audio-prev','.chapter-audio-next','.chapter-audio-toggle','.chapter-audio-minimize','.audio-follow-icon','.verse-audio-play','.reader-pagination .chapter-index'])await hasIcon(selector);
+        assert.notEqual(await hasIcon('.chapter-audio-prev'),await hasIcon('.chapter-audio-next'));
+        const sizes=await feature.evaluate(()=>{
+          const r=s=>document.querySelector(s).getBoundingClientRect();
+          const controls=['.reader-contents-link','.reader-options-toggle','.reader-focus-toggle','.chapter-audio-prev','.chapter-audio-toggle','.chapter-audio-next','.chapter-audio-minimize','.chapter-audio-speed'];
+          const header=r('.sacred-masthead'),bar=r('.reader-position'),dock=r('.chapter-audio-dock'),verse=r('#kh01-ch001-v001');
+          return {overflow:document.documentElement.scrollWidth>innerWidth+1,header:header.height,bar:bar.height,dock:dock.height,verseTop:verse.top,playerTop:dock.top,controls:controls.map(s=>({s,w:r(s).width,h:r(s).height})),hidden:getComputedStyle(document.querySelector('.reader-toolbar')).display};
+        });
+        assert.equal(sizes.overflow,false,code+' '+width+' overflow');
+        assert.ok(sizes.header<=60&&sizes.bar<=70&&sizes.dock<=132,JSON.stringify(sizes));
+        assert.ok(sizes.verseTop<sizes.playerTop-100,JSON.stringify(sizes)+' scripture starts too late');
+        assert.equal(sizes.hidden,'none');
+        for(const b of sizes.controls)assert.ok(b.w>=43.5&&b.h>=43.5,JSON.stringify(b)+' undersized '+code+' '+width);
+        await capture(feature,code+'-'+width+'-reader');
+        await feature.click('.reader-options-toggle');
+        assert.equal(await feature.$eval('#reader-options',e=>e.getAttribute('aria-modal')),'true');
+        assert.equal(await feature.$eval('#reader-options .reader-options-close',e=>e===document.activeElement),true);
+        await hasIcon('.reader-options-close');
+        await hasIcon('.sacred-picker label[for="reading-language"]');
+        assert.equal(await feature.$eval('.reader-scroller',e=>e.inert),true);
+        assert.ok(await feature.$eval('#reader-options',e=>{const b=e.getBoundingClientRect();return b.bottom<=innerHeight+1&&b.top>=0&&b.width<=innerWidth+1;}));
+        if(width===390)await capture(feature,code+'-390-options');
+        await feature.keyboard.press('Escape');
+        assert.equal(await feature.$eval('.reader-options-toggle',e=>e.getAttribute('aria-expanded')),'false');
+        assert.equal(await feature.$eval('.reader-scroller',e=>e.inert),false);
+        await feature.click('.reader-focus-toggle');
+        assert.equal(await feature.$eval('.sacred-masthead',e=>getComputedStyle(e).display),'none');
+        if(width===390)await capture(feature,code+'-390-focus');
+        await feature.keyboard.press('Escape');
+        await feature.click('.chapter-audio-minimize');
+        assert.ok(await feature.$eval('.chapter-audio-dock',e=>e.getBoundingClientRect().height<80));
+        assert.equal(await feature.$eval('.chapter-audio-minimize',e=>e.getAttribute('aria-expanded')),'false');
+        await feature.click('.chapter-audio-minimize');
+      }
+    }
+    await feature.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+    // Real media playback rather than merely testing a button or mocked ended event.
+    await feature.goto(origin+'/en/mudgala-purana/khanda-1/1/?listen=1#kh01-ch001-v001',{waitUntil:'load'});
+    await feature.waitForSelector('.chapter-audio-dock:not([hidden])',{visible:true});
+    await feature.waitForFunction(()=>document.querySelector('#sacred-jump')?.value==='kh01-ch001-v001');
+    const playIcon=await hasIcon('.chapter-audio-toggle');
+    await feature.click('.chapter-audio-toggle');
+    await feature.waitForFunction(()=>{
+      const a=document.querySelector('.chapter-audio-dock audio');
+      return a&&!a.paused&&Number.isFinite(a.duration)&&a.currentTime>0;
+    },{timeout:15000});
+    assert.equal(await feature.$eval('.chapter-audio-dock',e=>e.dataset.currentVerse),'kh01-ch001-v001');
+    await feature.waitForSelector('.chapter-audio-toggle[aria-pressed="true"]');
+    assert.notEqual(await hasIcon('.chapter-audio-toggle'),playIcon,'playing state must show pause icon');
+    await feature.select('.chapter-audio-dock select','1.5');
+    assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.playbackRate),1.5);
+    await feature.$eval('.chapter-audio-dock audio',a=>{a.currentTime=Math.max(0,a.duration-.15);});
+    await feature.waitForFunction(()=>{
+      const d=document.querySelector('.chapter-audio-dock'),a=d.querySelector('audio');
+      return d.dataset.currentVerse==='kh01-ch001-v002'&&!a.paused&&a.currentTime>0&&d.querySelector('.chapter-audio-toggle').getAttribute('aria-pressed')==='true';
+    },{timeout:15000});
+    assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.playbackRate),1.5);
+    assert.equal(await feature.$eval('#kh01-ch001-v002',e=>e.hasAttribute('data-verse-playing')),true);
+    assert.ok(await feature.$eval('#chapter-content',e=>!!e.querySelector('[data-audio-meaning]')));
+    assert.equal(await feature.$eval('#sacred-jump',e=>e.value),'kh01-ch001-v002');
+    await capture(feature,'en-390-playing');
+    await feature.click('.chapter-audio-prev');
+    await feature.waitForFunction(()=>document.querySelector('.chapter-audio-dock').dataset.currentVerse==='kh01-ch001-v001'&&document.querySelector('.chapter-audio-toggle').getAttribute('aria-pressed')==='true');
+    await feature.click('.chapter-audio-next');
+    await feature.waitForFunction(()=>document.querySelector('.chapter-audio-dock').dataset.currentVerse==='kh01-ch001-v002'&&document.querySelector('.chapter-audio-toggle').getAttribute('aria-pressed')==='true');
+    await feature.waitForFunction(()=>!document.querySelector('.chapter-audio-seek').disabled);
+    await feature.$eval('.chapter-audio-seek',e=>{e.value=String(Number(e.max)/2);e.dispatchEvent(new Event('input'));});
+    assert.ok(await feature.$eval('.chapter-audio-dock audio',a=>a.currentTime>=a.duration*.45));
+    await feature.click('.chapter-audio-follow');
+    assert.equal(await feature.$eval('.chapter-audio-follow',e=>e.getAttribute('aria-pressed')),'false');
+    await feature.click('.chapter-audio-toggle');
+    await feature.waitForSelector('.chapter-audio-toggle[aria-pressed="false"]');
+    assert.equal(await feature.$eval('.chapter-audio-dock audio',a=>a.paused),true);
+    console.log('PASS: mobile reading chrome (320/360/390), reading sheet, focus, chapter finder, real continuous audio, previous/next, seek, speed, and text following.');
+  } finally {await feature.close();}
   const probeUrls=[...routes,...additionalRoutes].map(({url})=>url);
   assert.equal(new Set(probeUrls).size,probeUrls.length,'duplicate catalog browser route');
   for(const width of [320, 390, 768, 1024, 1280]){
@@ -112,6 +293,48 @@ try {
         assert.equal(info.meaningDirection,'rtl',url+' meaning must read RTL');
         assert.equal(info.verseAnchor,selector,url+' verse link target');
       }
+      if(script){
+        assert.ok(await page.$$eval('.home-nav a,.mobile-menu a',links=>links.some(a=>a.pathname===(a.ownerDocument.documentElement.lang==='en'?'/about-the-purana/':'/'+a.ownerDocument.documentElement.lang+'/about-the-purana/'))),url+' localized About navigation');
+        const reference=url.match(/\/khanda-(\d+)\/(\d+)\/$/);
+        assert.ok(reference,url+' missing chapter reference');
+        const plates=artwork[reference[1]+'.'+reference[2]]||[];
+        const captionPath=path.join('redesign','content','illustration-captions',lang,reference[1],reference[2]+'.json');
+        const localized=existsSync(captionPath)?JSON.parse(await fs.readFile(captionPath,'utf8')):{};
+        const art=await page.$$eval('.story-art',figures=>figures.map(f=>{
+          const image=f.querySelector('img');
+          return {file:image?.getAttribute('src')?.split('/').pop(),alt:image?.getAttribute('alt'),
+            caption:f.querySelector('figcaption')?.textContent,lang:f.lang,dir:f.dir,
+            status:f.getAttribute('data-caption-status'),after:Number(f.getAttribute('data-after-verse'))};
+        }));
+        assert.equal(art.length,plates.length,url+' artwork count');
+        for(const p of plates){
+          const f=art.find(i=>i.file===p.file);
+          assert.ok(f,url+' missing '+p.file);
+          assert.equal(f.lang,lang,url+' artwork language');
+          assert.equal(f.dir,rtl?'rtl':'ltr',url+' artwork direction');
+          assert.equal(f.after,p.end,url+' changed artwork placement');
+          if(lang==='kn'){
+            assert.equal(f.status,'original',url);
+            assert.equal(f.alt,p.titleKn,url);
+            assert.equal(f.caption,p.captionKn,url);
+          }else{
+            const translation=localized[p.file]??p.translations?.[lang];
+            assert.ok(f.caption?.trim(),url+' empty caption');
+            assert.doesNotMatch(f.caption+f.alt,/[\u0c80-\u0cff]/u,url+' Kannada artwork text in '+lang);
+            if(translation){
+              assert.equal(f.status,'translated',url);
+              assert.equal(f.alt,translation.alt,url);
+              assert.equal(f.caption,translation.caption,url);
+            }else{
+              missingArtCaptions.add(lang+':'+p.file);
+              assert.equal(f.status,'fallback',url);
+              assert.equal(f.alt,'',url+' fallback decorative alt');
+              const ref=p.start===p.end?String(p.start):p.start+'–'+p.end;
+              assert.ok(f.caption.endsWith(' '+ref),url+' incorrect localized verse range');
+            }
+          }
+        }
+      }
       if (width===320) {
         await page.addScriptTag({path:axePath});
         const failures=await page.evaluate(async()=>{
@@ -120,6 +343,54 @@ try {
         });
         assert.deepEqual(failures,[],url+' automated accessibility checks');
       }
+    }
+  }
+  // Each localized About page must render the four authored paragraphs and switch language with no JS.
+  for (const width of [320,1280]) {
+    await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+    for(const code of aboutCodes) {
+      const url=aboutPath(code);
+      assert.equal((await page.goto(origin+url,{waitUntil:'load'}))?.status(),200,url);
+      const info=await page.evaluate(()=>({lang:document.documentElement.lang,dir:document.documentElement.dir,
+        title:document.querySelector('.editorial-copy h1').textContent,paragraphs:[...document.querySelectorAll('.editorial-copy p')].map(p=>p.textContent),
+        overflow:document.documentElement.scrollWidth>innerWidth+1,
+        choices:[...document.querySelectorAll('.about-language-switcher a')].map(a=>({lang:a.lang,path:a.pathname,current:a.getAttribute('aria-current')})),
+        nav:[...document.querySelectorAll('.home-nav a,.mobile-menu a')].filter(a=>a.getAttribute('aria-current')==='page').map(a=>a.pathname)}));
+      assert.equal(info.lang,code,url);
+      assert.equal(info.dir||'ltr',['ar','ur'].includes(code)?'rtl':'ltr',url);
+      assert.equal(info.paragraphs.length,4,url);
+      if(!['en','kn'].includes(code)){
+        const data=JSON.parse(await fs.readFile(path.join('redesign','content','about',code+'.json'),'utf8'));
+        assert.equal(info.title,data.title,url);assert.deepEqual(info.paragraphs,data.paragraphs,url);
+      }
+      assert.equal(info.overflow,false,url);
+      assert.equal(info.choices.length,22,url);
+      for(const choice of info.choices){assert.equal(choice.path,aboutPath(choice.lang),url);assert.equal(choice.current,choice.lang===code?'page':null,url);}
+      assert.ok(info.nav.includes(url),url+' current nav');
+      await page.click('.about-language-switcher summary');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,url+' expanded language selector overflow');
+    }
+  }
+  const missionPath=code=>code==='en'?'/our-mission/':'/'+code+'/our-mission/';
+  const missionData=JSON.parse(await fs.readFile(path.join('redesign','content','mission.json'),'utf8'));
+  for(const width of [320,1280]){
+    await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+    for(const code of aboutCodes){
+      const url=missionPath(code);
+      assert.equal((await page.goto(origin+url,{waitUntil:'load'}))?.status(),200,url);
+      const data=await page.evaluate(()=>({lang:document.documentElement.lang,dir:document.documentElement.dir,
+        title:document.querySelector('.editorial-copy h1').textContent,
+        paragraphs:[...document.querySelectorAll('.editorial-copy p')].map(p=>p.textContent),
+        current:[...document.querySelectorAll('.home-nav a[aria-current=page]')].map(a=>a.pathname),
+        choices:[...document.querySelectorAll('.about-language-switcher a')].map(a=>({code:a.lang,path:a.pathname})),
+        overflow:document.documentElement.scrollWidth>innerWidth+1}));
+      assert.equal(data.lang,code,url);
+      assert.equal(data.dir||'ltr',['ar','ur'].includes(code)?'rtl':'ltr',url);
+      assert.equal(data.paragraphs.length,2,url);
+      assert.ok(data.current.includes(url),url);
+      assert.deepEqual(data.choices,Object.values(aboutCodes).map(code=>({code,path:missionPath(code)})),url);
+      assert.equal(data.overflow,false,url);
+      if(missionData[code]){assert.equal(data.title,missionData[code].title,url);assert.deepEqual(data.paragraphs,missionData[code].paragraphs,url);}
     }
   }
   // Art must load without clipping, including on a narrow RTL edition.
@@ -152,6 +423,10 @@ try {
       assert.ok(details.every(Boolean),url+' artwork should load within viewport');
     }
   }
+  const openReadingOptions=async()=>{
+    const state=await page.$eval('.reader-options-toggle',e=>({visible:!!e.getClientRects().length,open:e.getAttribute('aria-expanded')==='true'}));
+    if(state.visible&&!state.open)await page.click('.reader-options-toggle');
+  };
   // The first tab stop must be the skip link and keyboard must operate zoom.
   const read=routes.find(x=>x.lang==='hi'&&x.script)||routes.find(x=>x.lang==='kn'&&x.script);
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
@@ -159,6 +434,7 @@ try {
   await page.goto(origin+read.url,{waitUntil:'load'});
   await page.keyboard.press('Tab');
   assert.equal(await page.$eval(':focus',e=>e.getAttribute('href')),'#main');
+  await openReadingOptions();
   await page.focus('#larger');
   await page.keyboard.press('Enter');
   await page.waitForFunction(()=>document.querySelector('#reader-scroll').style.getPropertyValue('--reading-scale')==='1.1');
@@ -219,6 +495,7 @@ try {
   // Listening remains separate from bookmarks after switching editions.
   await page.goto(origin+knFirst+'?listen=1#'+wanted,{waitUntil:'load'});
   await page.waitForFunction(id=>document.querySelector('.reader-position-verse')?.textContent.trim().endsWith('೪'),{timeout:5000},wanted);
+  await openReadingOptions();
   await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.select('#reading-language','fr')]);
   assert.equal(new URL(page.url()).pathname,frFirst);
   assert.equal(new URL(page.url()).search,'?listen=1');
@@ -228,14 +505,16 @@ try {
   await page.click('#'+wanted+' .verse-audio-play');
   assert.equal((await requested).ok(),true);
   await page.waitForSelector('#'+wanted+' .verse-audio-play[aria-pressed="true"]',{timeout:7500});
+  await openReadingOptions();
   await page.click('[data-mode="individual"]');
   await page.waitForSelector('#'+wanted+' .verse-audio-play[aria-pressed="true"]',{timeout:5000});
+  await page.keyboard.press('Escape');
   await page.click('#'+wanted+' .verse-audio-play');
   await page.waitForSelector('#'+wanted+' .verse-audio-play[aria-pressed="false"]');
 
   await page.goto(origin+'/?k=3&c=1&verse=kh03-ch001-v001#languages',{waitUntil:'load'});
   assert.match(await page.$eval(card,el=>el.textContent),/Chapter not available/);
-  assert.equal(await page.$eval(card,el=>el.pathname),'/fr/mudgala-purana/');
+  assert.equal(await page.$eval(card,el=>el.pathname),'/fr/mudgala-purana/chapters/');
   assert.equal(await page.$eval(card,el=>el.hash),'');
   // A known verse deep-link should not jump back after the reader changes layout.
   await page.setViewport({width:1280,height:840});
@@ -243,6 +522,7 @@ try {
   await page.waitForSelector('#kh01-ch001-v018');
   await page.$eval('#kh01-ch001-v018',el=>el.scrollIntoView({block:'start'}));
   await page.waitForFunction(()=>parseInt(document.querySelector('.reader-position-verse')?.textContent.replace(/[^೦-೯]/g,'').replace(/[೦-೯]/g,d=>'೦೧೨೩೪೫೬೭೮೯'.indexOf(d)))>=15);
+  await openReadingOptions();
   await page.click('[data-mode="individual"]');
   await page.waitForFunction(()=>parseInt(document.querySelector('.reader-position-verse')?.textContent.replace(/[^೦-೯]/g,'').replace(/[೦-೯]/g,d=>'೦೧೨೩೪೫೬೭೮೯'.indexOf(d)))>=15);
   // Regression from a phone screenshot: a deep link into Kannada Chapter 2
@@ -440,7 +720,8 @@ try {
   for(const width of [320,360,390]){
     await page.setViewport({width,height:820,isMobile:true,hasTouch:true});
     await page.goto(origin+'/',{waitUntil:'load'});
-    assert.equal(await page.$eval('#language-unavailable',el=>el.open),false);
+    assert.equal(await page.$('#language-unavailable,#unavailable-language-list,#language-list [data-available="false"]'),null);
+    assert.doesNotMatch(await page.$eval('#languages',el=>el.textContent),/Languages not yet available|Not yet available/);
     const counts=await page.$$eval('#language-list a[data-edition]',links=>links.map(a=>a.dataset.edition));
     assert.equal(counts.length,catalog.editions.length);
     const search='#find-language';
@@ -449,32 +730,57 @@ try {
     const en=catalog.editions.find(e=>e.code==='en');
     assert.equal(enCoverage,en.chapterCount+' of '+catalog.editions.find(e=>e.code==='kn').chapterCount+' chapters');
     await page.$eval(search,e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));});
-    await page.type(search,'Bengali');
-    assert.deepEqual(await page.$eval('#language-unavailable',e=>[e.open,e.hidden]),[true,false]);
-    assert.equal(!!(await page.$('#unavailable-language-list li:not([hidden]) a')),false);
+    await page.type(search,'no-such-language-zzzz');
+    assert.equal(await page.$$eval('#language-list li:not([hidden])',els=>els.length),0);
+    assert.equal(await page.$eval('#empty',el=>el.hidden),false);
+    assert.equal(await page.$eval('#result-count',el=>el.textContent),'0 languages');
     await page.$eval(search,e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));});
-    assert.equal(await page.$eval('#language-unavailable',e=>e.open),false);
+    assert.equal(await page.$$eval('#language-list li:not([hidden])',els=>els.length),catalog.editions.length);
+    assert.equal(await page.$eval('#empty',el=>el.hidden),true);
     if(width===360){
       await page.evaluate(()=>localStorage.removeItem('mudgala.reading-position.v1'));
       await page.type(search,'English');
       await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('a[data-edition="en"]')]);
-      assert.equal(new URL(page.url()).pathname,'/en/mudgala-purana/');
-      await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('[data-resume-edition]')]);
       assert.equal(new URL(page.url()).pathname,english);
+      await page.goto(origin+'/en/mudgala-purana/khanda-1/1/#kh01-ch001-v004',{waitUntil:'load'});
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mudgala.reading-position.v1')||'{}').en?.anchor==='kh01-ch001-v004');
+      await page.goto(origin+'/',{waitUntil:'load'});
+      assert.match(await page.$eval('a[data-edition="en"]',e=>e.textContent),/Continue reading/);
+      await Promise.all([page.waitForNavigation({waitUntil:'load'}),page.click('a[data-edition="en"]')]);
+      assert.equal(new URL(page.url()).pathname,english);
+      assert.equal(new URL(page.url()).hash,'#kh01-ch001-v004');
     }
     for(const [url,language] of [[english,'en'],[knFirst,'kn']]){
       await page.goto(origin+url,{waitUntil:'load'});
       assert.equal(await page.$eval('.story-art figure,.story-art',e=>e.lang),language);
+      assert.deepEqual(await page.$$eval('.sacred-picker label',labels=>labels.map(l=>l.htmlFor)),['reading-language','khanda-select','chapter-select']);
+      assert.ok(await page.$eval('.sacred-chapter-banner',e=>e.getBoundingClientRect().height<250),'Compact mobile chapter opening');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-      await page.click('[data-mode="individual"]');
+      await openReadingOptions();
+  await page.click('[data-mode="individual"]');
       assert.equal(await page.$eval('[data-mode="individual"]',e=>e.getAttribute('aria-pressed')),'true');
+      const scaleBefore=await page.$eval('#reader-scroll',e=>Number(e.style.getPropertyValue('--reading-scale')));
       await page.click('#larger');
-      assert.equal(await page.$eval('#reader-scroll',e=>e.style.getPropertyValue('--reading-scale')),'1.1');
+      assert.equal(await page.$eval('#reader-scroll',e=>Number(e.style.getPropertyValue('--reading-scale'))),Math.min(1.8,Math.round((scaleBefore+.1)*100)/100));
       await page.click('[data-mode="grouped"]');
       assert.equal(await page.$eval('[data-mode="grouped"]',e=>e.getAttribute('aria-pressed')),'true');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
     }
   }
+  // Gentle menu motion is optional; the reduced-motion preference keeps controls instant.
+  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+  await page.goto(origin+'/',{waitUntil:'load'});
+  await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+  await page.click('#menu-button');
+  assert.equal(await page.$eval('#menu-button',e=>e.getAttribute('aria-expanded')),'true');
+  assert.equal(await page.$eval('#mobile-menu',e=>getComputedStyle(e).animationName),'none');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.$eval('#mobile-menu',e=>e.hidden),true);
+  await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
+  await page.click('#menu-button');
+  assert.equal(await page.$eval('#mobile-menu',e=>getComputedStyle(e).animationName),'sacred-menu-enter');
+  await page.keyboard.press('Escape');
+  await page.emulateMediaFeatures([]);
   // Actual playback on a regular reader, then home-to-resume with the same verse and controls.
   await page.goto(origin+english+'#'+wanted,{waitUntil:'load'});
   const audioButton='#'+wanted+' .verse-audio-play';
@@ -499,9 +805,13 @@ try {
       assert.equal(b.toString(),magic,name);
     } finally { await f.close(); }
   }
+  console.log('Artwork caption coverage: '+missingArtCaptions.size+' untranslated plate/locale pairs use localized verse-only fallback.');
+  if(missingArtCaptions.size) console.warn('Untranslated artwork captions: '+[...missingArtCaptions].sort().join(', '));
+  if(allTranslations) assert.equal(missingArtCaptions.size,0,'Every published translated reader must have localized artwork captions: '+[...missingArtCaptions].sort().join(', '));
   if(allTranslations) console.log('Checked '+additionalRoutes.length+' additional translated chapters at 320 CSS px with axe.');
   console.log('Checked '+routes.length+' routes at five widths, automated accessibility, keyboard and consent controls, saved verse, and downloads.');
 } finally {
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));
 }
+

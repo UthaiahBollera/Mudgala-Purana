@@ -22,3 +22,10 @@
 .khanda-downloads-list li {padding:.65rem 0;border-bottom:1px solid var(--line)}
 .khanda-downloads-list h3 {margin:0;line-height:1.4}
 .khanda-download-actions {column-gap:1rem;row-gap:0}
+
+/* About language links remain compact at every viewport and work without JavaScript. */
+.about-language-switcher details{max-width:100%;width:min(100%,22rem);margin-inline-start:auto}
+.about-language-switcher summary{cursor:pointer;min-height:44px;padding:.6rem .8rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);overflow-wrap:anywhere}
+.about-language-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.25rem;padding:.4rem;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.about-language-grid a{padding:.3rem .55rem;min-width:0;overflow-wrap:anywhere}
+.about-language-grid a[aria-current=page]{font-weight:700;text-decoration:underline}

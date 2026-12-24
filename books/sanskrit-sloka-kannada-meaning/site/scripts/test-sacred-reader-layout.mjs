@@ -46,14 +46,15 @@ try{
           barWidth:br.width,scrollerWidth:sr.width,mainWidth:mr.width,
           ratio:ar?ar.width/ar.height:null, expected:a?a.naturalWidth/a.naturalHeight:null,
           logo:$('.mast-icon img').naturalWidth,
-          focusable:[...bar.querySelectorAll('button,select')].filter(x=>x.getBoundingClientRect().width>0).length};
+          focusable:[...bar.querySelectorAll('button,select')].filter(x=>x.getClientRects().length).length,
+          toggle:$('.reader-options-toggle').getClientRects().length};
       });
       const msg=route+' at '+width;
       assert.ok(s.docW<=s.innerW+1,msg+' document overflow');
       assert.ok(!s.overlap,msg+' overlapping toolbar');
-      assert.ok(s.logo&&s.focusable>=5,msg+' navigation controls');
+      assert.ok(s.logo&&(s.focusable>=5||s.toggle),msg+' navigation controls');
       if(width<=760){assert.deepEqual([s.overflow,s.radius],['visible','0px'],msg);if(s.groupRadius)assert.equal(s.groupRadius,'0px',msg);}
-      if(width>=1024){assert.equal(s.pos,'grid',msg);assert.equal(s.readColor,'rgb(255, 255, 255)',msg);}
+      if(width>=1024){assert.equal(s.overflow,'visible',msg+' document scroll');assert.equal(s.pos,'grid',msg);assert.equal(s.readColor,'rgb(255, 255, 255)',msg);}
       if(route.startsWith('/ar/'))assert.equal(s.dir,'rtl',msg);
       if(s.ratio)assert.ok(Math.abs(s.ratio-s.expected)<.02,msg+' artwork shape');
     }
@@ -62,6 +63,12 @@ try{
   const en=routes[1], anchor='#kh01-ch001-v025';
   await page.goto(base+en+anchor,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>!document.body.classList.contains('no-enhancements'));
+  await page.click('.reader-options-toggle');
+  const meaningSelector='p.meaning';
+  const before=await page.$eval(meaningSelector,e=>parseFloat(getComputedStyle(e).fontSize));
+  await page.click('#larger');
+  const after=await page.$eval(meaningSelector,e=>parseFloat(getComputedStyle(e).fontSize));
+  assert.ok(after>before,'Meaning text increases with shloka text');
   await page.click('[data-mode="individual"]');
   assert.ok(await page.$(anchor),'Verse anchor preserved when switching layout');
   assert.equal(await page.$eval('[data-mode="individual"]',x=>x.getAttribute('aria-pressed')),'true');

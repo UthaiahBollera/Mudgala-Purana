@@ -219,8 +219,9 @@ def home_cards(page, editions, total_chapters):
     for code, chapters in editions.items():
         available = ' '.join(f'{k}.{c}' for k,c in sorted(chapters))
         coverage = f'{len(chapters)} of {total_chapters} chapters'
+        first = paths(code,*min(chapters))[0]
         pat=rf'(<li data-lang="[^"]+" data-available=")false("><div class="lang-cell">)(<span class="lang-name"><span class="native" lang="{code}"[^>]*>[^<]+</span>.*?</span>)<span class="lang-state">Not yet available</span></div></li>'
-        page,n = re.subn(pat,lambda m:m[1]+f'true"><a class="lang-cell available" data-edition="{code}" data-edition-page="{paths(code)[0]}" data-published-chapters="{available}" href="{paths(code)[0]}">'+m[3]+f'<span class="lang-state"><span data-language-action>View edition</span><small class="language-coverage">{coverage}</small></span></a></li>',page)
+        page,n = re.subn(pat,lambda m:m[1]+f'true"><a class="lang-cell available" data-edition="{code}" data-edition-page="{paths(code)[0]}" data-published-chapters="{available}" href="{first}">'+m[3]+f'<span class="lang-state"><span data-language-action>Read online</span><small class="language-coverage">{coverage}</small></span></a></li>',page)
         assert n==1,(code,'missing language card')
     # Keep published editions discoverable with or without JavaScript.
     pattern=r'(<ul class="lang-list" id="language-list"[^>]*>)(.*?)</ul>'
@@ -229,12 +230,8 @@ def home_cards(page, editions, total_chapters):
         published=[row for row in listed if 'data-available="true"' in row]
         unlisted=[row for row in listed if 'data-available="false"' in row]
         assert len(published)==len(editions)+1 and len(listed)==len(published)+len(unlisted)
-        if not unlisted:return match[0]
-        return (match[1]+'\n'.join(published)+'</ul>'
-                '<details class="language-unavailable" id="language-unavailable">'
-                '<summary>Languages not yet available</summary>'
-                '<ul class="lang-list" id="unavailable-language-list">'+
-                '\n'.join(unlisted)+'</ul></details>')
+        # Planned language entries remain private build-time inventory only.
+        return match[1]+'\n'.join(published)+'</ul>'
     page,n=re.subn(pattern,separate,page,count=1,flags=re.S)
     assert n==1
     return page
@@ -315,7 +312,8 @@ def render(out, editions, edition_template, list_template, section_over, write, 
                         v.update(sanskrit={script:sloka},translations={code:meaning})
                         if share_audio and 'audio' in v0:
                             v['audio']=v0['audio']
-                        body+=f'<p class="verse" lang="{script}"{edition_ui.shloka_direction_attribute(code, script)}><a class="num" href="#{v["anchor"]}">{v["number"]}</a> {escape(sloka)}</p><p class="meaning" lang="{code}"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
+                        alternate_script=f' data-devanagari="{escape(deva(v0["sanskrit"]["sa-Knda"]),quote=True)}"' if script=='sa-Latn' else ''
+                        body+=f'<p class="verse" lang="{script}"{edition_ui.shloka_direction_attribute(code, script)}{alternate_script}><a class="num" href="#{v["anchor"]}">{v["number"]}</a> {escape(sloka)}</p><p class="meaning" lang="{code}"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
                         if v.get('sanskritReadingUncertain') or v.get('translationReadingUncertain'):
                             body+=f'<p><small>{cfg["uncertain"]}</small></p>'
                     else:
