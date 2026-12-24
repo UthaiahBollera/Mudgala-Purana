@@ -125,6 +125,16 @@ READER_LABELS = {
     'gu': ('અધ્યાય વાંચો','શ્લોક અભ્યાસ','પાછલો શ્લોક','આગલો શ્લોક','બંને','શ્લોક','અર્થ'),
 }
 
+def display_kannada_dandas(s):
+    # U+0CE4/U+0CE5 are unassigned legacy source delimiters, not displayable
+    # characters. The established transliterator maps them to Unicode danda/
+    # double danda. Apply that equivalence only to Kannada-script Sanskrit
+    # reader paragraphs; API/source, meanings, verse IDs and audio hashes stay
+    # byte-for-byte unchanged.
+    return re.sub(r'(<p\b[^>]*\blang="sa-Knda"[^>]*>)(.*?)(</p>)',
+                  lambda m: m[1]+m[2].translate({0x0CE4: '।', 0x0CE5: '॥'})+m[3],
+                  s, flags=re.S)
+
 def reader_page(s,route,lang):
     # Keep one h1 within #chapter-content (chapter.js uses it for position).
     match=re.search(r'<h1 class="chapter-title">.*?</h1>',s,re.S)
@@ -194,7 +204,7 @@ def reader_page(s,route,lang):
         selector=f'<div class="script-picker"><label for="shloka-script">{script_name}</label><select id="shloka-script" aria-label="{script_name}"><option value="latin">IAST</option><option value="deva" lang="sa-Deva">देवनागरी</option></select></div>'
         s=s.replace('<div class="reader-actions">',selector+'<div class="reader-actions">',1)
     # Existing group mode, text size controls, project scripts, and native anchor semantics stay.
-    return s
+    return display_kannada_dandas(s) if lang == 'kn' else s
 
 def apply(s,route):
     if '<meta http-equiv="refresh"' in s:return s

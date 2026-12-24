@@ -340,6 +340,11 @@ html:has(.reader-page){scroll-padding-block-start:var(--reader-sticky-offset,120
 .reader-page .reader-content .sacred-chapter-banner{border:none;margin-block:0 9px}
 .reader-page .reader-content .sacred-chapter-banner .chapter-intro{padding:0 0 14px}
 .reader-page .reader-content .sacred-chapter-banner .chapter-title{font-family:Georgia,"Noto Serif",serif;color:#182e29;font-size:clamp(1.5rem,3vw,2.5rem);line-height:1.2}
+/* Kannada-script Sanskrit and title need the locally hosted font, including
+   its real U+0964/U+0965 glyphs, not platform-dependent fallback. */
+.reader-page .reader-content p[lang="sa-Knda"]{font-family:"Tiro Kannada","Noto Serif Kannada","Noto Sans Kannada",serif}
+.reader-page:lang(kn) .reader-content .sacred-chapter-banner{overflow:visible}
+.reader-page:lang(kn) .reader-content .sacred-chapter-banner .chapter-title{font-family:"Tiro Kannada","Noto Serif Kannada","Noto Sans Kannada",serif;line-height:1.45}
 .reader-page .reader-content :is(.paired-verse,article[id]){background:white;border:1px solid var(--line);border-inline-start:3px solid #1c5547;border-radius:8px;padding:18px 23px 21px;margin-block-end:12px}
 .reader-page .reader-content .paired-group{display:block;background:transparent;border:0;padding:0;margin:0}
 .reader-page .reader-content .paired-group>hr{display:none}

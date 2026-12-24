@@ -60,7 +60,21 @@ for i, entry in enumerate(locations):
     page = (out / doc['webUrl'].strip('/') / 'index.html').read_text()
     body = re.sub(r'(<section id="ch\d+">)<h2>[^<]*</h2>', r'\1' + re.search(r'<h1 class="chapter-title">.*?</h1>', page)[0], html, count=1)
     normalized_page = re.sub(r'<div class="chapter-banner sacred-chapter-banner">.*?(<h1 class="chapter-title">.*?</h1>).*?</div></div></div>', r'\1', page, count=1, flags=re.S)
-    assert body in re.sub(r'<figure class="story-art"[^>]*>.*?</figure>', '', normalized_page, flags=re.S)
+    # Compare final web presentation with the source after only its two legacy
+    # Kannada danda placeholders are converted within Sanskrit paragraphs.
+    # The raw readerHtml, Sanskrit fields and audio hashes below must remain exact.
+    display_body = re.sub(r'(<p\b[^>]*\blang="sa-Knda"[^>]*>)(.*?)(</p>)',
+                          lambda m: m[1]+m[2].replace('\u0ce4', '।').replace('\u0ce5', '॥')+m[3],
+                          body, flags=re.S)
+    assert display_body in re.sub(r'<figure class="story-art"[^>]*>.*?</figure>', '', normalized_page, flags=re.S)
+    display_verses = re.findall(r'<p\b[^>]*\blang="sa-Knda"[^>]*>(.*?)</p>', page, re.S)
+    assert all('\u0ce4' not in v and '\u0ce5' not in v for v in display_verses), doc['id']
+    if doc['id'] == '9.1':
+        assert entry['verseCount'] == 57
+        assert '\u0ce4' in doc['verses'][0]['sanskrit']['sa-Knda']
+        assert '\u0ce5' in doc['verses'][1]['sanskrit']['sa-Knda']
+        for v in doc['verses'][:2]:
+            assert v['sanskrit']['sa-Knda'].replace('\u0ce4','।').replace('\u0ce5','॥') in unescape(page)
     assert entry['verseCount'] == sum(v['status']=='text' for v in doc['verses'])
     assert sum('kn' in v['translations'] for v in doc['verses']) == entry['verseCount']
     for v in doc['verses']:
