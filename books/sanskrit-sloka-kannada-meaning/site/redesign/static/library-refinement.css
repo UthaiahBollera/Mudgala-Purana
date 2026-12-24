@@ -1,0 +1,120 @@
+/* Final shared library layer. Do not apply to the reading template.
+   Keep the approved Ganesha assets, coverage, file metadata and scripture intact. */
+body.library {color:var(--text)}
+body.library .home-main {min-width:0}
+body.library .sacred-masthead .mobile-menu {overscroll-behavior:contain}
+body.library .sacred-masthead .home-nav .nav-link {gap:5px}
+body.library .sacred-masthead .mobile-menu a {overflow-wrap:anywhere;white-space:normal}
+body.library .sacred-masthead .mobile-menu .nav-read {justify-content:flex-start}
+body.library .home-footer {flex-wrap:wrap}
+body.library .home-footer nav a {display:inline-flex;align-items:center;min-block-size:44px}
+body.library .home-footer nav a:hover {text-decoration:underline;text-underline-offset:3px}
+
+/* Typography and bounded reading measures on non-verse pages. */
+body.library .library-article-main .editorial-copy,
+body.library .library-article-main .page-languages {width:min(100%,52rem)}
+body.library .library-buy-main .editorial-copy {width:min(100%,52rem)}
+body.library .editorial-copy {text-align:start}
+body.library .editorial-copy p {max-inline-size:68ch;overflow-wrap:anywhere}
+body.library .editorial-copy h1 {font-size:clamp(2rem,4vw,3.3rem);line-height:1.22;margin-block-end:1.25rem}
+body.library .edition-hero .hero-copy {font-family:var(--sans)}
+body.library .edition-hero .edition-kicker {font-size:1rem;line-height:1.5}
+body.library .library-main .about-language-switcher {
+  margin-block:0 16px;align-items:start;min-height:44px;
+}
+body.library .about-language-switcher summary {
+  display:list-item;min-height:44px;padding:10px 13px;color:var(--ink);border-color:var(--control-border)
+}
+body.library .about-language-grid {gap:5px}
+body.library .about-language-grid a {padding:7px 9px;text-decoration:none;border:1px solid var(--line)}
+body.library .about-language-grid a:is(:hover,[aria-current=page]) {background:var(--panel);text-decoration:underline}
+body.library .about-language-switcher details[open] summary {margin-block-end:6px}
+html:is([lang=kn],[lang=hi],[lang=sa],[lang=mr],[lang=gu],[lang=ta],[lang=te],[lang=ml],[lang=as],[lang=or],[lang=bn],[lang=pa],[lang=ar],[lang=ur],[lang=zh],[lang=ja]) body.library h1,
+html:is([lang=kn],[lang=hi],[lang=sa],[lang=mr],[lang=gu],[lang=ta],[lang=te],[lang=ml],[lang=as],[lang=or],[lang=bn],[lang=pa],[lang=ar],[lang=ur],[lang=zh],[lang=ja]) body.library h2,
+html:is([lang=kn],[lang=hi],[lang=sa],[lang=mr],[lang=gu],[lang=ta],[lang=te],[lang=ml],[lang=as],[lang=or],[lang=bn],[lang=pa],[lang=ar],[lang=ur],[lang=zh],[lang=ja]) body.library .brand strong {letter-spacing:0}
+
+/* Language selection: comfortable type and a clear click target, no new copies
+   of coverage data or hidden editions. */
+.sacred-home .language-search {border-color:var(--control-border)}
+.sacred-home .language-search input {font-size:16px}
+.sacred-home .language-tile {justify-content:space-between;gap:8px}
+.sacred-home .language-tile .native-name {line-height:1.4;letter-spacing:0}
+.sacred-home .language-tile .lang-state {line-height:1.5}
+.sacred-home .language-tile .lang-state small {font-size:.78rem;color:var(--sub)}
+.sacred-home .language-tile .native-name:lang(kn){font-family:"Tiro Kannada","Noto Serif Kannada",serif}
+.sacred-home .language-tile .native-name:lang(ar){font-family:"Noto Sans Arabic",Tahoma,sans-serif}
+.sacred-home .language-tile .native-name:lang(hi),.sacred-home .language-tile .native-name:lang(sa),.sacred-home .language-tile .native-name:lang(mr){font-family:"Noto Serif Devanagari","Noto Sans Devanagari",serif}
+.sacred-home .hero-secondary {text-decoration:underline;text-underline-offset:4px}
+.sacred-home .home-hero .hero-art img,
+.library-page .edition-hero .hero-art img{object-fit:contain;background:var(--panel)}
+
+/* Volume/contents index: logically sized controls rather than a sea of tiny
+   cards, while keeping every crawlable link as a plain anchor. */
+.library-page .library-index-main .crawlable-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+.library-page .library-khanda-main .crawlable-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+.library-page .crawlable-list li {min-width:0}
+.library-page .crawlable-list a {height:100%;min-block-size:52px;white-space:normal;text-decoration:underline;text-underline-offset:3px}
+.library-page .chapter-search input {font-size:16px}
+.library-page .chapter-search-status:not(:empty) {margin-block:3px 7px}
+.library-page .chapter-search-results a {text-decoration:underline;text-underline-offset:3px}
+.library-page .khanda-heading .khanda-art {object-fit:contain;box-shadow:none}
+.library-page .khanda-downloads-list li {min-width:0}
+.library-page :is(.download-link,.khanda-downloads-list a) {
+  min-height:44px;display:inline-flex;align-items:center;white-space:normal;overflow-wrap:anywhere
+}
+.library-page .khanda-downloads-list p {margin-block:7px 10px}
+.library-page .khanda-downloads-list .download-actions,
+.library-page .khanda-download-actions {gap:4px 14px}
+body.library .editorial-copy :is(a,button):focus-visible,
+body.library .language-tile:focus-visible,body.library .home-footer a:focus-visible,
+body.library .library-reading-actions :focus-visible {outline:2px solid var(--green);outline-offset:3px}
+body.library .cookie-banner {color:var(--ink);background:#fffdf7;border-color:var(--control-border)}
+body.library .cookie-banner h2 {font:650 1rem/1.4 var(--sans);margin:0;letter-spacing:0}
+body.library .cookie-banner p {font:400 .875rem/1.5 var(--sans);margin:.2rem 0}
+body.library .cookie-banner summary {font:600 .875rem/1.5 var(--sans);min-block-size:32px;display:flex;align-items:center;text-decoration:underline}
+body.library .cookie-banner summary::before {content:"▸";margin-inline-end:.35rem}
+body.library .cookie-banner details[open] summary::before {content:"▾"}
+body.library .cookie-banner .cookie-actions {display:flex;flex-wrap:nowrap;gap:6px}
+body.library .cookie-banner .cookie-actions button {font-size:.875rem;border-color:var(--control-border);color:var(--ink);background:white;min-width:84px}
+body.library .cookie-banner .cookie-actions button:hover {background:var(--panel)}
+body.library .cookie-settings {min-height:44px}
+@media(max-width:760px) {
+  /* Mobile is a page, not a rounded desktop card scaled down. Keep text and
+     action before artwork and avoid cutting off the painting. */
+  .sacred-home .library-hero.home-hero,.library-page .edition-hero {flex-direction:column}
+  .sacred-home .library-hero.home-hero .hero-art,.library-page .edition-hero .hero-art {
+    height:clamp(132px,48vw,235px);width:100%;min-height:0;align-self:stretch
+  }
+  .sacred-home .library-hero.home-hero .hero-art img,.library-page .edition-hero .hero-art img {
+    object-position:center;object-fit:contain;max-height:100%
+  }
+  .sacred-home .language-tile {min-height:104px}
+  .library-page .library-article-main,.library-page .library-buy-main {padding-inline:0}
+  .library-page .library-article-main .editorial-copy,.library-page .library-buy-main .editorial-copy {
+    padding-inline:20px;border-inline:0;border-radius:0
+  }
+  .library-page .library-article-main .page-languages {padding-inline:16px}
+  .library-page .editorial-copy h1 {font-size:clamp(1.85rem,7.5vw,2.35rem)}
+  .library-page .editorial-copy {font-size:1rem;line-height:1.78}
+  .library-page .about-language-switcher details {width:100%}
+  .library-page .about-language-switcher summary,.library-page .about-language-grid,
+  .library-page .chapter-search input,.library-page .chapter-search-results a,
+  .library-page .khanda-heading .khanda-art {border-radius:0}
+  .library-page .library-index-main .crawlable-list {grid-template-columns:1fr}
+  .library-page .library-khanda-main .crawlable-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .library-page .khanda-heading {grid-template-columns:minmax(0,1fr);gap:12px}
+  .library-page .khanda-heading .khanda-art {max-height:198px;width:auto;max-width:100%;justify-self:start}
+  .library-page .library-khanda-main .khanda-heading h1 {font-size:clamp(1.65rem,7vw,2rem)}
+  .library-page .khanda-downloads-list li {padding:16px}
+  .library-page .khanda-downloads-list h3 {font-size:1.3rem;line-height:1.45}
+  body.library .cookie-banner {border-radius:0}
+  body.library .cookie-banner .cookie-actions button {flex:1 1 50%;border-radius:0}
+}
+@media(max-width:360px) {
+  .library-page .library-khanda-main .crawlable-list {grid-template-columns:minmax(0,1fr)}
+  .sacred-home .language-tile .native-name {font-size:18px}
+}
+@media(max-width:34rem) {
+  body.library .cookie-banner .cookie-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:4px 0 0}
+  body.library .cookie-banner .cookie-actions button {width:100%;min-width:0}
+}

@@ -17,13 +17,17 @@
   let prefs={};
   try{prefs=JSON.parse(localStorage.getItem(prefsKey)||'{}')||{};}catch{}
   let scale=Number.isFinite(prefs.scale)?Math.min(1.8,Math.max(.9,prefs.scale)):1;
-  let mode=['individual','grouped'].includes(prefs.mode)?prefs.mode:matchMedia('(max-width:760px)').matches?'individual':'grouped',anchors=[],saveTimer;
+  let mode=prefs.modeVersion===2&&['individual','grouped','study'].includes(prefs.mode)?prefs.mode:'individual',anchors=[],saveTimer,studyAnchor='';
+  let textView=['both','shloka','meaning'].includes(prefs.textView)?prefs.textView:'both';
+  const strip=document.querySelector('.reader-mode-strip'),studyNav=document.querySelector('.study-navigation');
+  const studyCount=studyNav?.querySelector('.study-count'),studyButtons=[...document.querySelectorAll('[data-study-move]')];
+  const textButtons=[...document.querySelectorAll('[data-reader-text]')];
   let preferredAnchor=anchor();
   const script=document.querySelector('#shloka-script');
   let scriptValue=prefs.script==='deva'?'deva':'latin';
   const toolbar=document.querySelector('#reader-options'), toggle=document.querySelector('.reader-options-toggle');
   const focusToggle=document.querySelector('.reader-focus-toggle');
-  function rememberSettings(){try{localStorage.setItem(prefsKey,JSON.stringify({scale,mode,script:scriptValue}));}catch{}}
+  function rememberSettings(){try{localStorage.setItem(prefsKey,JSON.stringify({scale,mode,modeVersion:2,script:scriptValue,textView}));}catch{}}
   const closeOptions=toolbar?.querySelector('.reader-options-close'),scrim=document.querySelector('.reader-options-scrim');
   let modalSiblings=[];
   function openOptions(open){
@@ -92,11 +96,16 @@
   }
   function align(id,focus=false){
     const x=locate(id);if(!x)return;
-    if(readingEdition.versePattern.test(id))preferredAnchor=id;
-    setScroll(scrollPosition()+x.getBoundingClientRect().top-readingTop()-12);
+    if(readingEdition.versePattern.test(id)){
+      preferredAnchor=id;
+      if(mode==='study')applyStudy(id);
+    }
+    const target=mode==='study'&&studyNav&&!studyNav.hidden?studyNav:x;
+    setScroll(scrollPosition()+target.getBoundingClientRect().top-readingTop()-12);
     if(focus&&x.hasAttribute('tabindex'))x.focus({preventScroll:true});
   }
   function visibleVerse(){
+    if(mode==='study')return studyAnchor||anchors[0]?.id||'';
     const top=readingTop()+12;
     // An intentional verse selection survives layout shifts and the browser
     // scrolling a verse's audio button into view. Actual reading scroll clears it.
@@ -152,6 +161,41 @@
     const verse=visibleVerse()||anchor();
     if(verse)url.searchParams.set('verse',verse);return url.href;
   }
+  function applyTextView(){
+    document.body.dataset.readerText=textView;
+    textButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.readerText===textView)));
+  }
+  function applyStudy(id){
+    document.body.classList.toggle('reader-study',mode==='study');
+    if(studyNav)studyNav.hidden=mode!=='study';
+    const chapter=content.querySelector('section[id^="ch"]');
+    if(!chapter)return;
+    for(const block of chapter.querySelectorAll('[data-study-hidden]'))block.removeAttribute('data-study-hidden');
+    if(mode!=='study')return;
+    const current=anchors.find(el=>el.id===id)||anchors.find(el=>el.id===studyAnchor)||anchors[0];
+    if(!current)return;
+    studyAnchor=current.id;
+    const idx=anchors.indexOf(current),n=Number(current.id.match(/v(\d+)$/)?.[1]);
+    const owns=(block)=>block===current||block.contains(current)||block.dataset.meaningFor===current.id||
+      [...block.querySelectorAll('[data-meaning-for]')].some(el=>el.dataset.meaningFor===current.id);
+    for(const block of chapter.children){
+      if(block.matches('.sacred-chapter-banner,.verse-audio-message'))continue;
+      if(block.matches('.story-art')){
+        if(Number(block.dataset.afterVerse)!==n)block.setAttribute('data-study-hidden','true');
+      }else if(!owns(block))block.setAttribute('data-study-hidden','true');
+      else if(block.matches('.review-group')){
+        for(const child of block.children)if(!owns(child))child.setAttribute('data-study-hidden','true');
+      }
+    }
+    // Also guard uncommon source containers; retaining a node in the DOM is
+    // intentional, but another canonical verse must never be visually exposed.
+    for(const v of anchors)if(v!==current&&!v.contains(current))v.setAttribute('data-study-hidden','true');
+    for(const m of chapter.querySelectorAll('[data-meaning-for]')){
+      if(m.dataset.meaningFor!==current.id&&!m.contains(current))m.setAttribute('data-study-hidden','true');
+    }
+    if(studyCount)studyCount.textContent=verseLabel+' '+number(n)+' / '+number(anchors.length);
+    for(const b of studyButtons)b.disabled=idx+Number(b.dataset.studyMove)<0||idx+Number(b.dataset.studyMove)>=anchors.length;
+  }
   function render(){
     const frame=document.createElement('template');frame.innerHTML=initial;
     const chapter=frame.content.querySelector('section[id^="ch"]');
@@ -164,9 +208,17 @@
     }
     for(const group of chapter.querySelectorAll('.review-group')){
       const verses=[...group.children].filter(e=>e.matches('.review-sloka'));
-      if(mode==='individual'){
+      if(mode!=='grouped'){
+        group.classList.add('paired-group');
         const meanings=new Map([...group.querySelectorAll('[data-meaning-for]')].map(e=>[e.dataset.meaningFor,e.closest('.review-meaning')]));
-        for(const v of verses){const m=meanings.get(v.id);if(m)v.after(m);}
+        for(const v of verses){
+          const m=meanings.get(v.id);
+          // Shared source explanations are never cloned or removed. Wrap only one-to-one pairs.
+          if(m&&[...meanings.values()].filter(e=>e===m).length===1){
+            const pair=document.createElement('div');pair.className='paired-verse';
+            v.before(pair);pair.append(v,m);
+          }else if(m)v.after(m);
+        }
       }else{
         const label=document.createElement('p');label.className='range-tag';label.textContent=group.getAttribute('aria-label')||'';group.prepend(label);
       }
@@ -197,6 +249,8 @@
     }
     content.replaceChildren(chapter);
     anchors=[...content.querySelectorAll('[id]')].filter(el=>readingEdition.versePattern.test(el.id));
+    applyStudy(studyAnchor||anchor()||preferredAnchor);
+    applyTextView();
   }
   function goToChapter(path,verse){
     const target=new URL(path,location.origin);
@@ -231,9 +285,18 @@
   window.addEventListener('hashchange',()=>{align(anchor());savePosition(anchor());});
   modeButtons.forEach(button=>button.addEventListener('click',()=>{
     if(button.dataset.mode===mode)return;
-    const top=scrollPosition(),verse=visibleVerse();mode=button.dataset.mode;rememberSettings();
-    for(const x of modeButtons)x.setAttribute('aria-pressed',String(x===button));
-    render();setScroll(top);if(verse)align(verse);status.textContent=button.textContent;
+    const top=scrollPosition(),verse=visibleVerse();mode=button.dataset.mode;studyAnchor=verse;rememberSettings();
+    for(const x of modeButtons)x.setAttribute('aria-pressed',String(x.dataset.mode===mode));
+    render();setScroll(top);if(verse){align(verse);savePosition(verse);}status.textContent=button.textContent;
+  }));
+  textButtons.forEach(button=>button.addEventListener('click',()=>{
+    const verse=visibleVerse();textView=button.dataset.readerText;applyTextView();rememberSettings();if(verse)align(verse);savePosition(verse);
+  }));
+  studyButtons.forEach(b=>b.addEventListener('click',()=>{
+    const index=anchors.findIndex(a=>a.id===studyAnchor),next=anchors[index+Number(b.dataset.studyMove)];
+    if(!next)return;
+    history.pushState(null,'','#'+next.id);align(next.id);savePosition(next.id);
+    if(b.disabled&&b===document.activeElement)studyButtons.find(x=>!x.disabled)?.focus({preventScroll:true});
   }));
   function applyScale(){pane.style.setProperty('--reading-scale',String(scale));}
   function resize(delta){
@@ -255,6 +318,7 @@
   if(!listening)readingEdition.remember(code);
   document.body.classList.remove('no-enhancements');
   render();
+  if(strip)strip.hidden=false;
   if(jump){
     for(const v of anchors){
       const n=+v.id.match(/v(\d+)$/)[1], option=document.createElement('option');
@@ -277,7 +341,7 @@
       align(id);savePosition(id);
     }
   });
-  const forgetSelection=()=>{preferredAnchor='';document.dispatchEvent(new Event('mp-audio-follow-off'));};
+  const forgetSelection=()=>{if(mode!=='study')preferredAnchor='';document.dispatchEvent(new Event('mp-audio-follow-off'));};
   window.addEventListener('wheel',e=>{if(!e.target.closest?.('#reader-options,.chapter-audio-dock'))forgetSelection();},{passive:true});
   window.addEventListener('touchmove',e=>{if(!e.target.closest?.('#reader-options,.chapter-audio-dock'))forgetSelection();},{passive:true});
   document.addEventListener('keydown',e=>{

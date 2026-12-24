@@ -19,14 +19,14 @@ def theme_header(s, route, lang, reader):
     root=route.startswith('/'+lang+'/mudgala-purana/')
     localized_about=about_pages.is_about(route) or mission_pages.is_mission(route)
     has_reader=lang in about_pages.READERS
-    base=f'/{lang}/mudgala-purana/' if root or (localized_about and has_reader) else '/kn/mudgala-purana/'
+    base=f'/{lang}/mudgala-purana/' if root or (localized_about and has_reader) else ''
     brand='ಮುದ್ಗಲ ಪುರಾಣ' if lang=='kn' else 'Mudgala Purana'
     old=re.search(r'<a class="mast-brand"[^>]*>.*?</a>',s,re.S)
     if old and root:
         t=re.search(r'</span><span>([^<]+)',old[0])
         if t:brand=t[1]
     caption=edition_ui.EDITION.get(lang,('ಕನ್ನಡ ಆವೃತ್ತಿ',))[0] if root else 'Digital scripture library'
-    links=[(('/#languages' if localized_about and not has_reader else ('/#languages' if route=='/' else base+'chapters/')),'ಅಧ್ಯಾಯಗಳು','Chapters',' data-chapters' if route=='/' else ''),
+    links=[((base+'chapters/' if base else '/#languages'),'ಅಧ್ಯಾಯಗಳು','Chapters',' data-chapters' if route=='/' else ''),
            ('/#languages','ಭಾಷೆಗಳು','Languages',' id="reader-languages"' if reader else ''),
            ('/downloads/','ಡೌನ್‌ಲೋಡ್‌ಗಳು','Downloads',''),('/buy/','ಖರೀದಿ','Buy',''),
            (about_pages.route(lang),'ಪುರಾಣದ ಕುರಿತು','About the Purana',''),
@@ -44,7 +44,7 @@ def theme_header(s, route, lang, reader):
     header=(f'<header class="header home-header sacred-masthead"><div class="header-inner">'
             f'<a class="brand mast-brand" href="/"><span class="brand-symbol mast-icon"><img src="{ASSETS}ganesha-mark.svg" alt="" width="44" height="44"></span><span><strong>{brand}</strong><small>{escape(caption)}</small></span></a>'
             f'<nav class="home-nav" aria-label="{escape(label(lang,"ಮುಖ್ಯ ಸಂಚರಣೆ","Main navigation"),quote=True)}">{nav()}</nav>'+ (f'<a id="reader-languages" class="reader-language-shortcut" href="/#languages" aria-label="{escape(label(lang,"ಭಾಷೆಗಳು","Languages"),quote=True)}"><span class="reader-language-text">{escape(label(lang,"ಭಾಷೆಗಳು","Languages"))}</span><span class="reader-language-glyph" aria-hidden="true"></span></a>' if reader else '')+
-            '<button class="menu-button" id="menu-button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Menu"><span></span><span></span><span></span></button></div>'
+            f'<button class="menu-button" id="menu-button" aria-expanded="false" aria-controls="mobile-menu" aria-label="{escape(label(lang,"ಮುಖ್ಯ ಸಂಚರಣೆ","Navigation"),quote=True)}"><span></span><span></span><span></span></button></div>'
             f'<nav class="mobile-menu" id="mobile-menu" aria-label="{escape(label(lang,"ಮುಖ್ಯ ಸಂಚರಣೆ","Navigation"),quote=True)}" hidden>{nav(True)}</nav></header>')
     # Preserve original reader language-selector link ID and handling on small screens.
     s,n=re.subn(r'<header class="masthead">.*?</header>',lambda _:header,s,count=1,flags=re.S)
@@ -76,6 +76,10 @@ def page(s,route,lang):
     s=s.replace('class="library editorial-page ', 'class="library home library-page editorial-page ',1)
     s=s.replace('class="wrap edition-wrap"','class="wrap edition-wrap home-main library-main"',1)
     s=s.replace('class="wrap editorial-wrap"','class="wrap editorial-wrap home-main library-main"',1)
+    # Route classes only select presentation; the canonical documents stay unchanged.
+    surface=('index' if route.endswith('/chapters/') else 'khanda' if re.search(r'/khanda-[1-9]/$',route)
+             else 'downloads' if route=='/downloads/' else 'buy' if route=='/buy/' else 'article')
+    s=s.replace('class="wrap editorial-wrap home-main library-main"',f'class="wrap editorial-wrap home-main library-main library-{surface}-main"',1)
     s=s.replace('class="edition-intro"','class="edition-intro hero-copy"',1)
     # Give every published Khanda index a recognizable name, without inventing chapter titles.
     if re.fullmatch(r'/[a-z]{2,3}/mudgala-purana/(?:chapters/|khanda-[1-9]/)',route):
@@ -94,6 +98,29 @@ def page(s,route,lang):
         # Preserve the existing exact data-resume-edition hook in write().
         s=s.replace(f'>{escape(label(lang,"ಉಚಿತವಾಗಿ ಓದಿ","Read free"))}</a>',f'>{escape("Start reading" if lang=="en" else label(lang,"ಉಚಿತವಾಗಿ ಓದಿ","Read free"))}</a>',1)
     return s
+
+# Reader-only presentation labels (not scripture text or chapter data).
+READER_LABELS = {
+    'en': ('Read chapter','Study verse','Previous verse','Next verse','Both','Shloka','Meaning'),
+    'kn': ('ಅಧ್ಯಾಯ ಓದಿ','ಶ್ಲೋಕ ಅಧ್ಯಯನ','ಹಿಂದಿನ ಶ್ಲೋಕ','ಮುಂದಿನ ಶ್ಲೋಕ','ಎರಡೂ','ಶ್ಲೋಕ','ಅರ್ಥ'),
+    'sa': ('अध्यायपठनम्','श्लोकाध्ययनम्','पूर्वश्लोकः','अग्रिमश्लोकः','उभयम्','श्लोकः','अर्थः'),
+    'hi': ('अध्याय पढ़ें','श्लोक अध्ययन','पिछला श्लोक','अगला श्लोक','दोनों','श्लोक','अर्थ'),
+    'fr': ('Lire le chapitre','Étudier le verset','Verset précédent','Verset suivant','Les deux','Verset','Sens'),
+    'ta': ('அத்தியாயம் படி','செய்யுள் ஆய்வு','முந்தைய செய்யுள்','அடுத்த செய்யுள்','இரண்டும்','செய்யுள்','பொருள்'),
+    'te': ('అధ్యాయం చదవండి','శ్లోక అధ్యయనం','మునుపటి శ్లోకం','తదుపరి శ్లోకం','రెండూ','శ్లోకం','అర్థం'),
+    'ru': ('Читать главу','Изучить стих','Предыдущий стих','Следующий стих','Оба','Стих','Смысл'),
+    'zh': ('阅读本章','研读偈颂','上一偈','下一偈','两者','偈颂','释义'),
+    'ar': ('اقرأ الفصل','ادرس البيت','البيت السابق','البيت التالي','كلاهما','البيت','المعنى'),
+    'ml': ('അധ്യായം വായിക്കുക','ശ്ലോക പഠനം','മുമ്പത്തെ ശ്ലോകം','അടുത്ത ശ്ലോകം','രണ്ടും','ശ്ലോകം','അർത്ഥം'),
+    'as': ('অধ্যায় পঢ়ক','শ্লোক অধ্যয়ন','আগৰ শ্লোক','পৰৱৰ্তী শ্লোক','দুয়োটা','শ্লোক','অৰ্থ'),
+    'or': ('ଅଧ୍ୟାୟ ପଢ଼ନ୍ତୁ','ଶ୍ଲୋକ ଅଧ୍ୟୟନ','ପୂର୍ବ ଶ୍ଲୋକ','ପରବର୍ତ୍ତୀ ଶ୍ଲୋକ','ଉଭୟ','ଶ୍ଲୋକ','ଅର୍ଥ'),
+    'es': ('Leer capítulo','Estudiar verso','Verso anterior','Verso siguiente','Ambos','Verso','Sentido'),
+    'de': ('Kapitel lesen','Vers studieren','Vorheriger Vers','Nächster Vers','Beides','Vers','Bedeutung'),
+    'pt': ('Ler capítulo','Estudar verso','Verso anterior','Verso seguinte','Ambos','Verso','Significado'),
+    'ja': ('章を読む','詩節を学ぶ','前の詩節','次の詩節','両方','詩節','意味'),
+    'mr': ('अध्याय वाचा','श्लोक अभ्यास','मागील श्लोक','पुढील श्लोक','दोन्ही','श्लोक','अर्थ'),
+    'gu': ('અધ્યાય વાંચો','શ્લોક અભ્યાસ','પાછલો શ્લોક','આગલો શ્લોક','બંને','શ્લોક','અર્થ'),
+}
 
 def reader_page(s,route,lang):
     # Keep one h1 within #chapter-content (chapter.js uses it for position).
@@ -117,7 +144,7 @@ def reader_page(s,route,lang):
         s,n=re.subn(pattern,lambda m:f'<div class="sacred-picker"><label for="{ident}">{name}</label>{m[1]}</div>',s,count=1,flags=re.S)
         assert n==1,(route,ident)
     s=s.replace('<div class="reader-pickers">',f'<div class="sacred-guide"><h2>{escape(label(lang,"ಅಧ್ಯಾಯದ ಸಂಚರಣೆ","Chapter guide"))}</h2><p class="sacred-progress" aria-live="polite"></p><div class="progress-track"><div class="sacred-progress-fill"></div></div></div><div class="reader-pickers">',1)
-    js=f'<div class="sacred-jump"><label for="sacred-jump">{escape(label(lang,"ಶ್ಲೋಕ","Jump to shloka"))}</label><select id="sacred-jump"></select></div><div class="verse-grid sacred-grid" aria-label="{escape(label(lang,"ಶ್ಲೋಕ","Shlokas"),quote=True)}"></div>'
+    js=f'<div class="sacred-jump"><label for="sacred-jump">{escape(label(lang,"ಶ್ಲೋಕ","Jump to shloka"))}</label><select id="sacred-jump"></select></div>'
     s=s.replace('</div>\n<p id="reading-status"',js+'</div>\n<p id="reading-status"',1)
     contents,close,options=(escape(v,quote=True) for v in reader_chrome.LABELS.get(lang,reader_chrome.LABELS['en']))
     focus=escape(chapter_search.FOCUS.get(lang,chapter_search.FOCUS['en']),quote=True)
@@ -133,6 +160,28 @@ def reader_page(s,route,lang):
     s,n=re.subn(r'<div class="reader-position" aria-hidden="true" hidden>.*?</div>', '',s,count=1,flags=re.S)
     assert n==1,route
     s=s.replace('<div id="reader-options"',bar+'<div class="reader-options-scrim" hidden></div><div id="reader-options"',1)
+    # Chapter reading and individual study share the same canonical verse nodes.
+    # Buttons are hidden until JS enhancement; no-JS readers keep the source.
+    read,study,prev,next_,both,shloka,meaning=map(escape,READER_LABELS[lang])
+    strip=(f'<div class="reader-mode-strip" hidden>'
+           f'<div class="view-controls reader-main-mode" role="group" aria-label="{options}">'
+           f'<button type="button" data-mode="individual" aria-pressed="true">{read}</button>'
+           f'<button type="button" data-mode="study" aria-pressed="false">{study}</button></div>'
+           f'<div class="reader-text-view" role="group" aria-label="{both}">'
+           f'<button type="button" data-reader-text="both" aria-pressed="true">{both}</button>'
+           f'<button type="button" data-reader-text="shloka" aria-pressed="false">{shloka}</button>'
+           f'<button type="button" data-reader-text="meaning" aria-pressed="false">{meaning}</button></div></div>'
+           f'<nav class="study-navigation" aria-label="{study}" hidden>'
+           f'<button type="button" data-study-move="-1" aria-label="{prev}"><span aria-hidden="true">‹</span> {prev}</button>'
+           '<bdi class="study-count" aria-live="polite" aria-atomic="true"></bdi>'
+           f'<button type="button" data-study-move="1" aria-label="{next_}">{next_} <span aria-hidden="true">›</span></button></nav>')
+    # The on-demand settings sheet remains an accessible way to switch modes
+    # when the top-of-chapter controls are out of the viewport.
+    s,n=re.subn(r'(<div class="view-controls"[^>]*>.*?)(</div>)',
+                lambda m:m[1]+f'<button type="button" data-mode="study" aria-pressed="false">{study}</button>'+m[2],
+                s,count=1,flags=re.S)
+    assert n==1,route
+    s=s.replace('<article class="reader-content"',strip+'<article class="reader-content"',1)
     # Label the chapter index distinctly from the verse progress.
     s=re.sub(r'(<a class="chapter-index"[^>]*>)([^<]+)',lambda m:m[1]+escape(label(lang,"ಅಧ್ಯಾಯ","Chapter"))+' '+m[2],s,count=1)
     # Allow the same Sanskrit verse to be read in Devanagari or IAST.
@@ -155,5 +204,7 @@ def apply(s,route):
     s=theme_header(s,route,lang,reader)
     if not reader:s=foot(s,lang,route)
     links=''.join(f'<link rel="stylesheet" href="{ASSETS}{f}">' for f in ('sacred-reference.css','sacred-home.css','sacred-library.css','sacred-integration.css','ui-icons.css'))
+    if not reader:
+        links+=f'<link rel="stylesheet" href="{ASSETS}library-refinement.css">'
     return s.replace('</head>',links+f'<script defer src="{ASSETS}sacred-theme.js"></script></head>',1)
 
