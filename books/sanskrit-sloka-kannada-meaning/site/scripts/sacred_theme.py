@@ -219,5 +219,6 @@ def apply(s,route):
     links=''.join(f'<link rel="stylesheet" href="{ASSETS}{f}">' for f in ('sacred-reference.css','sacred-home.css','sacred-library.css','sacred-integration.css','ui-icons.css'))
     if not reader:
         links+=f'<link rel="stylesheet" href="{ASSETS}library-refinement.css">'
+    links+=f'<link rel="stylesheet" href="{ASSETS}square-corners.css">'
     return s.replace('</head>',links+f'<script defer src="{ASSETS}sacred-theme.js"></script></head>',1)
 
