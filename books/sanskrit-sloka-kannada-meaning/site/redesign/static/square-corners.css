@@ -1,0 +1,11 @@
+/* The public library's common design uses square surfaces at every width.
+   Keep meaningful circular glyphs (Ganesha seal, globe, search, playback,
+   native choice/range controls) intact. All rectangular page surfaces and
+   controls share this final radius policy, regardless of locale or template. */
+:is(body.library, body.reader-page) :where(*):not(:where(
+  svg, svg *, .brand-symbol, .brand-symbol *, .mast-icon, .mast-icon *,
+  .mark, .mark *, .ico-search, .reader-language-glyph, .chapter-audio-toggle,
+  .toggle, input[type="radio"], input[type="checkbox"], input[type="range"]
+)) {
+  border-radius: 0 !important;
+}

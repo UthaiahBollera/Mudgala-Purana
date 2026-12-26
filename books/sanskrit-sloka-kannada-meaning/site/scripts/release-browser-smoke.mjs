@@ -461,6 +461,16 @@ try {
       assert.ok(info.has,url+' verse missing');
       assert.equal(info.viewport,width,url+' viewport widened at '+width);
       assert.equal(info.overflow,false,url+' overflows at '+width);
+      const radii=await page.evaluate(()=>{
+        const selector=':is(.library-hero,.edition-hero,.language-tile,.book-panel,.edition-options,.editorial-copy,.crawlable-list a,.khanda-downloads-list li,.download-format,.chapter-search input,.chapter-search-results a,.reader-toolbar,.reader-scroller,.reader-mode-strip,.paired-verse,article[id],.reader-options-toggle,.reader-focus-toggle,.chapter-audio-dock,.chapter-audio-speed,.verse-audio-play,.study-navigation button,.story-art img,.cookie-banner,.cookie-actions button)';
+        return [...document.querySelectorAll(selector)].filter(e=>e.getClientRects().length).flatMap(e=>{
+          const c=getComputedStyle(e);
+          return [c.borderTopLeftRadius,c.borderTopRightRadius,c.borderBottomRightRadius,c.borderBottomLeftRadius].some(v=>v.split(' ').some(n=>parseFloat(n)!==0))?[e.className||e.tagName]:[];
+        });
+      });
+      assert.deepEqual(radii,[],url+' rounded rectangular surfaces at '+width);
+      assert.ok(await page.$('link[href="/redesign-assets/square-corners.css"]'),url+' lacks shared square-corner policy');
+
       assert.deepEqual(info.clipped,[],url+' has clipped content at '+width);
       assert.deepEqual(info.tinyNavLinks,[],url+' has undersized navigation controls at '+width);
       assert.equal(info.headings,1,url+' must have one primary heading');
