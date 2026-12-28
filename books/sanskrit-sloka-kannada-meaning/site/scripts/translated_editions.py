@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 
 import content_api as api
+import canonical_sanskrit
 import edition_ui
 
 CONFIG = {
@@ -175,6 +176,12 @@ def shloka(code, original):
     return {'sa-Latn':roman, 'sa-Taml':to_tamil, 'sa-Telu':to_telugu}.get(SCRIPT[code],lambda s:s)(d)
 
 
+def verse_shloka(code, v):
+    if code == 'sa' and 'sa-Deva' in v['sanskrit']:
+        return v['sanskrit']['sa-Deva']
+    return shloka(code, v['sanskrit']['sa-Knda'])
+
+
 def source_sha(verses):
     keys = ('id','status','sanskrit','translations','sanskritReadingUncertain','translationReadingUncertain')
     return sha256(api.serialized([{k:v[k] for k in keys if k in v} for v in verses])).hexdigest()
@@ -201,6 +208,9 @@ def load(out, root):
             doc=json.loads(p.read_text(encoding='utf-8'))
             source=api.load(out,k,c)
             assert doc['sourceSha256']==source_sha(source['verses']), (code,k,c,'source changed')
+            if 'canonicalSourceSha256' in doc:
+                assert code == 'sa', ('canonical override restricted to Sanskrit',code,k,c)
+                source=canonical_sanskrit.source(root.parent/'sanskrit-canonical',k,c,source,doc,deva)
             expected={v['id'] for v in source['verses'] if v['status']=='text'}
             assert set(doc['meanings'])==expected, (code,k,c,'incomplete or extra verse IDs')
             for v in source['verses']:
@@ -209,7 +219,7 @@ def load(out, root):
                 m=doc['meanings'][v['id']]
                 assert isinstance(m,str) and m.strip() and not re.search(r'[\u0c80-\u0cff]',m), v['id']
                 assert re.search(MEANING_SCRIPT[code],m), (code,v['id'])
-                assert shloka(code, v['sanskrit']['sa-Knda']), (code,v['id'])
+                assert verse_shloka(code, v), (code,v['id'])
             chapters[k,c]=(source,doc)
         if chapters:
             editions[code]=chapters
@@ -299,15 +309,23 @@ def render(out, editions, edition_template, list_template, section_over, write, 
                 prev=nav(code,*sequence[j-1]) if j else None
                 following=nav(code,*sequence[j+1]) if j+1<len(sequence) else None
                 body=f'<section id="ch{c}"><h2>{escape(cfg["chapter"])} {c}</h2>'
+                canonical_source=source.get('canonicalSanskritSource')
+                if canonical_source and (canonical_source['missingPrintedNumbers'] or canonical_source['duplicatePrintedNumbers'] or canonical_source['outOfOrder']):
+                    note='मूलप्रतेः श्लोकसङ्ख्याक्रमः यथाप्राप्तः रक्षितः।'
+                    missing=canonical_source['missingPrintedNumbers']
+                    duplicates=canonical_source['duplicatePrintedNumbers']
+                    if missing: note += ' अनुपलब्धाः सङ्ख्याः: '+', '.join(map(str,missing))+'।'
+                    if duplicates: note += ' पुनरुक्ताः सङ्ख्याः: '+', '.join(duplicates)+'।'
+                    body+=f'<p class="source-note" lang="sa">{escape(note)}</p>'
                 verses=[]
                 blocks=[]
                 for v0 in source['verses']:
-                    v={key:v0[key] for key in ('id','anchor','number','status','sanskritReadingUncertain','translationReadingUncertain') if key in v0}
+                    v={key:v0[key] for key in ('id','anchor','number','status','sanskritReadingUncertain','translationReadingUncertain','canonicalPdfPage','printedOccurrence','canonicalOrdinal') if key in v0}
                     v['webUrl']=ch['webUrl']+'#'+v['anchor']
                     blocks.append(dict(type='verse',verseId=v['id']))
                     body+=f'<article id="{v["anchor"]}" tabindex="-1">'
                     if v['status']=='text':
-                        sloka=shloka(code, v0['sanskrit']['sa-Knda'])
+                        sloka=verse_shloka(code,v0)
                         meaning=doc['meanings'][v['id']]
                         v.update(sanskrit={script:sloka},translations={code:meaning})
                         if share_audio and 'audio' in v0:
@@ -327,7 +345,7 @@ def render(out, editions, edition_template, list_template, section_over, write, 
                 routes.append(make_reader(k,c,body,has_audio=any('audio' in v for v in verses),
                                           code=code,cfg=cfg,available=volumes,alternate=others))
                 api.emit(out,ch['apiUrl'],dict(**meta,**ch,khanda=k,verses=verses,blocks=blocks,
-                         languages=lang,readerHtml=body,previous=prev,next=following))
+                         languages=lang,readerHtml=body,previous=prev,next=following,**({'canonicalSanskritSource':canonical_source} if canonical_source else {})))
         write(web,edition_ui.edition_shell(edition_template,code,cfg,web,web+'chapters/',
               paths(code,*min(chapters))[0],len(volumes),len(chapters)))
         routes.append(web)
