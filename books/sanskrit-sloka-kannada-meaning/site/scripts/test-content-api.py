@@ -141,7 +141,23 @@ for ed in extra:
             doc=get(ix['apiUrl'])
             src=translated.api.load(out,v['number'],doc['number'])
             assert doc['languages']=={'sanskrit':[script],'translations':[code]}
-            assert [x['id'] for x in doc['verses']]==[x['id'] for x in src['verses']]
+            canonical=doc.get('canonicalSanskritSource')
+            if canonical:
+                assert code=='sa'
+                canonical_path=site/'redesign/content/sanskrit-canonical'/str(v['number'])/f"{doc['number']}.json"
+                raw=canonical_path.read_bytes()
+                assert hashlib.sha256(raw).hexdigest()==canonical['chapterSha256']
+                canonical_doc=json.loads(raw)
+                assert canonical_doc['sourcePdfSha256']==canonical['pdfSha256']==translated.canonical_sanskrit.PDF_SHA256
+                pinned=canonical_doc['verses']
+                assert [x['id'] for x in doc['verses']]==[x['id'] for x in pinned]
+                assert len(pinned)==canonical['numberedVerseCount']
+                assert len({x['anchor'] for x in doc['verses']})==len(pinned)
+                mdoc=json.loads((site/'redesign/content/editions/sa'/str(v['number'])/f"{doc['number']}.json").read_text())
+                assert mdoc['canonicalSourceSha256']==canonical['chapterSha256']
+                assert set(mdoc['meanings'])=={x['id'] for x in pinned}
+            else:
+                assert [x['id'] for x in doc['verses']]==[x['id'] for x in src['verses']]
             page=(out / doc['webUrl'].strip('/') / 'index.html').read_text(encoding='utf-8')
             direction = translated.edition_ui.direction_attribute(code)
             assert f'<html lang="{code}"{direction}>' in page and 'class="reader-toolbar"' in page
@@ -156,17 +172,38 @@ for ed in extra:
             clips=[x for x in doc['verses'] if 'audio' in x]
             assert bool(clips)==('verse-audio.js' in page and 'verse-audio-cache.js' in page)
             assert not clips or f'data-api="{doc["apiUrl"]}"' in page
-            for pair, original_pair in zip(doc['verses'],src['verses'],strict=True):
-                assert pair.get('audio')==(original_pair.get('audio') if share_audio else None)
-                if pair['id']=='1.1.29':
-                    assert 'audio' not in pair
-                assert f'id="{pair["anchor"]}"' in page
-                if pair['status']=='text':
-                    assert pair['sanskrit'][script] == translated.shloka(code,original_pair['sanskrit']['sa-Knda'])
-                    for key in ('sanskritReadingUncertain', 'translationReadingUncertain'):
-                        assert pair.get(key) == original_pair.get(key), (code, pair['id'], key)
+            if canonical:
+                old_by_id={x['id']:x for x in src['verses']}
+                for pair, verse in zip(doc['verses'],pinned,strict=True):
+                    assert (pair['id'],pair['number'],pair['canonicalPdfPage'],pair['canonicalOrdinal'],pair['printedOccurrence']) == (verse['id'],verse['printedNumber'],verse['page'],verse['ordinal'],verse['occurrence'])
+                    assert pair['sanskrit']=={'sa-Deva':verse['devanagari']}
+                    assert pair['translations']=={'sa':mdoc['meanings'][verse['id']]}
+                    assert pair.get('translationReadingUncertain',False)==(verse['id'] in mdoc.get('uncertainVerseIds',[]))
+                    assert f'id="{pair["anchor"]}"' in page
                     assert pair['sanskrit'][script] in unescape(page)
                     assert pair['translations'][code] in unescape(page)
+                    old=old_by_id.get(pair['id'])
+                    expected=None
+                    if share_audio and old and old.get('audio'):
+                        try:
+                            norm=translated.canonical_sanskrit._exact_audio_text
+                            if norm(translated.deva(old['sanskrit']['sa-Knda']))==norm(verse['devanagari']):
+                                expected=old['audio']
+                        except ValueError:
+                            pass
+                    assert pair.get('audio')==expected
+            else:
+                for pair, original_pair in zip(doc['verses'],src['verses'],strict=True):
+                    assert pair.get('audio')==(original_pair.get('audio') if share_audio else None)
+                    if pair['id']=='1.1.29':
+                        assert 'audio' not in pair
+                    assert f'id="{pair["anchor"]}"' in page
+                    if pair['status']=='text':
+                        assert pair['sanskrit'][script] == translated.shloka(code,original_pair['sanskrit']['sa-Knda'])
+                        for key in ('sanskritReadingUncertain', 'translationReadingUncertain'):
+                            assert pair.get(key) == original_pair.get(key), (code, pair['id'], key)
+                        assert pair['sanskrit'][script] in unescape(page)
+                        assert pair['translations'][code] in unescape(page)
     assert ed['chapterCount']==chapters
     assert not detail['downloads']
     print(f'PASS: {code} has {chapters} matching, linkable translated chapters.')
