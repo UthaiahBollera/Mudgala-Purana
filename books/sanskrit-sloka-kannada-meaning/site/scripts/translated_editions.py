@@ -15,7 +15,7 @@ CONFIG = {
     'mr': dict(title='मुद्गल पुराण', name='मराठी', chapter='अध्याय', khanda='खंड', meaning='अर्थ', verses='श्लोक', home='अध्यायसूची', uncertain='मूळ पाठात किंवा कन्नड अर्थात हा भाग अस्पष्ट आहे.', gap='मूळ श्लोक उपलब्ध नाही.'),
     'gu': dict(title='મુદ્ગલ પુરાણ', name='ગુજરાતી', chapter='અધ્યાય', khanda='ખંડ', meaning='અર્થ', verses='શ્લોક', home='અધ્યાયોની યાદી', uncertain='મૂળ પાઠમાં અથવા કન્નડ અર્થમાં આ ભાગ અસ્પષ્ટ છે.', gap='મૂળ શ્લોક ઉપલબ્ધ નથી.'),
     'sa': dict(title='मुद्गलपुराणम्', name='संस्कृतम्', chapter='अध्यायः', khanda='खण्डः',
-               meaning='अर्थः', verses='श्लोकः', home='अध्यायसूची',
+               meaning='सरलार्थः', verses='श्लोकः', home='अध्यायसूची',
                uncertain='मूलपाठे अथवा कन्नडार्थे अनिश्चितता अस्ति।', gap='अस्य श्लोकस्य पाठो नोपलभ्यते।'),
     'en': dict(title='Mudgala Purana', name='English', chapter='Chapter', khanda='Khanda',
                meaning='Meaning', verses='Verse', home='Chapter list',
@@ -331,9 +331,24 @@ def render(out, editions, edition_template, list_template, section_over, write, 
                         if share_audio and 'audio' in v0:
                             v['audio']=v0['audio']
                         alternate_script=f' data-devanagari="{escape(deva(v0["sanskrit"]["sa-Knda"]),quote=True)}"' if script=='sa-Latn' else ''
-                        body+=f'<p class="verse" lang="{script}"{edition_ui.shloka_direction_attribute(code, script)}{alternate_script}><a class="num" href="#{v["anchor"]}">{v["number"]}</a> {escape(sloka)}</p><p class="meaning" lang="{code}"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
-                        if v.get('sanskritReadingUncertain') or v.get('translationReadingUncertain'):
-                            body+=f'<p><small>{cfg["uncertain"]}</small></p>'
+                        verse_html=f'<p class="verse" lang="{script}"{edition_ui.shloka_direction_attribute(code, script)}{alternate_script}><a class="num" href="#{v["anchor"]}">{v["number"]}</a> {escape(sloka)}</p>'
+                        body+=verse_html
+                        if canonical_source and code=='sa':
+                            detail=doc['details'][v['id']]
+                            v['translationDetails']={'sa':detail}
+                            body+='<div class="meaning sa-meaning-details" lang="sa">'
+                            body+=f'<p class="sa-simple"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
+                            body+='<h3>पदार्थः</h3><table class="sa-padartha"><thead><tr><th scope="col">पदम्</th><th scope="col">अर्थः</th></tr></thead><tbody>'
+                            body+=''.join(f'<tr><td>{escape(row["padam"])}</td><td>{escape(row["artha"])}</td></tr>' for row in detail['padartha'])
+                            body+='</tbody></table><h3>विस्तृतभावार्थः</h3>'
+                            body+=''.join(f'<p class="sa-bhavartha">{escape(p)}</p>' for p in detail['bhavartha'])
+                            if detail['uncertainty']:
+                                body+='<h3>पाठसम्बद्धा अनिश्चितता</h3>'+''.join(f'<p class="sa-uncertainty">{escape(note)}</p>' for note in detail['uncertainty'])
+                            body+='</div>'
+                        else:
+                            body+=f'<p class="meaning" lang="{code}"><strong>{cfg["meaning"]}:</strong> {escape(meaning)}</p>'
+                            if v.get('sanskritReadingUncertain') or v.get('translationReadingUncertain'):
+                                body+=f'<p><small>{cfg["uncertain"]}</small></p>'
                     else:
                         v.update(sanskrit={},translations={},note={'language': code,'text':cfg['gap']})
                         body+=f'<p>{cfg["gap"]}</p>'

@@ -5,9 +5,11 @@
   const k=+document.body.dataset.khanda,c=+document.body.dataset.chapter;
   const modeButtons=[...document.querySelectorAll('[data-mode]')], initial=content.innerHTML;
   const code=document.body.dataset.edition||'kn';
-  const listening=new URLSearchParams(location.search).get('listen')==='1';
+  const listening=new URLSearchParams(location.search).get('listen')==='1'&&(code!=='sa'||!!document.querySelector('script[src$="/verse-audio.js"]'));
   const number=n=>code==='kn'?String(n).replace(/\d/g,d=>'೦೧೨೩೪೫೬೭೮೯'[+d]):String(n);
   const verseLabel=document.body.dataset.verseLabel||'ಶ್ಲೋಕ';
+  const printed=id=>Number(id.match(/v(\d+)(?:-r\d+)?$/)?.[1]);
+  const displayVerse=id=>number(printed(id))+(id.match(/-r(\d+)$/)?' · '+number(Number(id.match(/-r(\d+)$/)[1])):'');
   const sizeLabel=document.body.dataset.sizeLabel||'ಅಕ್ಷರದ ಗಾತ್ರ';
   const position=document.querySelector('.reader-position');
   const chapterPosition=position?.querySelector('.reader-position-chapter');
@@ -155,13 +157,13 @@
     if(verse){
       lastReportedVerse=verse;
       if(!listening)readingEdition.save(code,location.pathname,verse);
-      const n=Number(verse.match(/v(\d+)$/)?.[1]);
-      if(versePosition && n)versePosition.textContent=verseLabel+' '+number(n);
+      const n=printed(verse);
+      if(versePosition && n)versePosition.textContent=verseLabel+' '+displayVerse(verse);
       if(verseTotal)verseTotal.textContent=' / '+number(anchors.length);
       if(positionFill)positionFill.style.width=(100*(anchors.findIndex(a=>a.id===verse)+1)/Math.max(anchors.length,1))+'%';
       document.dispatchEvent(new CustomEvent('mp-reader-position',{detail:verse}));
       if(jump)jump.value=verse;
-      if(guide){guide.textContent=number(n)+' / '+number(anchors.length);}
+      if(guide){guide.textContent=displayVerse(verse)+' / '+number(anchors.length);}
       if(fill)fill.style.width=(100*(anchors.findIndex(a=>a.id===verse)+1)/Math.max(anchors.length,1))+'%';
       if(grid){
         let current;
@@ -203,7 +205,7 @@
     const current=anchors.find(el=>el.id===id)||anchors.find(el=>el.id===studyAnchor)||anchors[0];
     if(!current)return;
     studyAnchor=current.id;
-    const idx=anchors.indexOf(current),n=Number(current.id.match(/v(\d+)$/)?.[1]);
+    const idx=anchors.indexOf(current),n=printed(current.id);
     const owns=(block)=>block===current||block.contains(current)||block.dataset.meaningFor===current.id||
       [...block.querySelectorAll('[data-meaning-for]')].some(el=>el.dataset.meaningFor===current.id);
     for(const block of chapter.children){
@@ -221,7 +223,7 @@
     for(const m of chapter.querySelectorAll('[data-meaning-for]')){
       if(m.dataset.meaningFor!==current.id&&!m.contains(current))m.setAttribute('data-study-hidden','true');
     }
-    if(studyCount)studyCount.textContent=verseLabel+' '+number(n)+' / '+number(anchors.length);
+    if(studyCount)studyCount.textContent=verseLabel+' '+displayVerse(current.id)+' / '+number(anchors.length);
     for(const b of studyButtons)b.disabled=idx+Number(b.dataset.studyMove)<0||idx+Number(b.dataset.studyMove)>=anchors.length;
   }
   function render(){
@@ -283,7 +285,7 @@
   function goToChapter(path,verse){
     const target=new URL(path,location.origin);
     if(listening)target.searchParams.set('listen','1');
-    if(verse)target.hash=verse;
+    if(verse&&(!/-r\d+$/.test(verse)||target.pathname.startsWith('/sa/')))target.hash=verse;
     location.assign(target);
   }
   K.addEventListener('change',()=>goToChapter(K.selectedOptions[0]?.dataset.url||readingEdition.chapter(+K.value,1)));
@@ -349,9 +351,9 @@
   if(strip)strip.hidden=false;
   if(jump){
     for(const v of anchors){
-      const n=+v.id.match(/v(\d+)$/)[1], option=document.createElement('option');
-      option.value=v.id;option.textContent=verseLabel+' '+number(n);jump.append(option);
-      if(grid){const a=document.createElement('a');a.href='#'+v.id;a.textContent=number(n);a.setAttribute('aria-label',verseLabel+' '+number(n));grid.append(a);}
+      const n=printed(v.id), option=document.createElement('option');
+      option.value=v.id;option.textContent=verseLabel+' '+displayVerse(v.id);jump.append(option);
+      if(grid){const a=document.createElement('a');a.href='#'+v.id;a.textContent=displayVerse(v.id);a.setAttribute('aria-label',verseLabel+' '+displayVerse(v.id));grid.append(a);}
     }
     const go=id=>{if(locate(id)){history.pushState(null,'','#'+id);openOptions(false);align(id);savePosition(id);if(toggle&&getComputedStyle(toggle).display!=='none')toggle.focus({preventScroll:true});}};
     jump.addEventListener('change',()=>go(jump.value));

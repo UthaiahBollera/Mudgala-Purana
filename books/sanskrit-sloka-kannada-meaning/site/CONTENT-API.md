@@ -39,3 +39,19 @@ Run `npm ci`, then `VERCEL_ENV=production npm run build` from this site director
 
 ### Sanskrit audio
 A verse can include an optional `audio` object with an origin-relative MP3 `url`, `mediaType`, `language`, `durationSeconds`, audio `sha256`, Sanskrit `sourceSha256`, `kind` and `generator`. Resolve the URL against the chapter API host. The pilot publishes only Khanda 1, chapter 1 (58 clips); 1.1.29 is held for meter review. The same object is supported for all nine khandas without a schema change. If the object is absent, do not render a play control. Fetch on user interaction, never autoplay, and distinguish the Vāgdhenu synthetic chant from a human recording. URLs are immutable; use the clip SHA as the offline audio cache key and check the source SHA before reusing a clip after a text update. To refresh the availability of new audio, revalidate chapter metadata independently of the text-only contentRevision. GitHub release ZIPs are backups, not clients' streaming endpoints.
+
+
+### Complete Sanskrit text edition
+
+The Sanskrit edition at `/api/v1/editions/sa.json` contains all nine Khandas,
+428 chapters, and 23,143 actual numbered occurrences transcribed from the
+pinned Devanagari PDF. Declared original numbering anomalies, including
+repeated printed numbers, are preserved through unique occurrence IDs and
+anchors such as `9.10.42.r2` / `kh09-ch010-v042-r2`. Do not synthesize a missing
+printed verse or substitute another occurrence. Each chapter includes
+`canonicalSanskritSource` metadata. Each verse retains `translations.sa` as a
+string (सरलार्थः) and additionally exposes `translationDetails.sa` with ordered
+`padartha` rows (`padam`, `artha`), `bhavartha` paragraphs and `uncertainty`
+notes. The Devanagari source is in `sanskrit["sa-Deva"]`. Pronunciation audio
+is intentionally deferred for this edition; do not select an old audio clip
+by printed number. Other editions retain their existing text and audio contract.

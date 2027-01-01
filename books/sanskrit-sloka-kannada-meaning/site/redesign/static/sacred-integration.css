@@ -411,3 +411,15 @@ html[dir=rtl] .reader-page .study-navigation button span{display:inline-block;tr
 
 .reader-page .reader-toolbar .view-controls{flex-wrap:wrap;max-width:100%;min-width:0}
 .reader-page .reader-toolbar .view-controls button{overflow-wrap:anywhere;white-space:normal}
+
+/* Sanskrit-only complete editorial layers; preserve all other reader editions. */
+.reader-page[data-edition="sa"] .sa-meaning-details{min-inline-size:0;line-height:1.65;color:var(--reader-copy,#24322e)}
+.reader-page[data-edition="sa"] .sa-meaning-details h3{font-size:1em;font-weight:700;margin-block:1.1em .35em;color:var(--reader-strong,#173d32)}
+.reader-page[data-edition="sa"] .sa-meaning-details p{font-size:1em;line-height:1.75;color:inherit;overflow-wrap:anywhere}
+.reader-page[data-edition="sa"] .sa-padartha{width:100%;table-layout:fixed;border-collapse:collapse;font:inherit;margin-block:.35em .9em}
+.reader-page[data-edition="sa"] .sa-padartha :is(th,td){border:1px solid var(--line,#dce3dc);padding:.45em .55em;vertical-align:top;text-align:start;overflow-wrap:anywhere;word-break:normal}
+.reader-page[data-edition="sa"] .sa-padartha th{background:var(--panel,#eef4ef);color:var(--reader-strong,#173d32)}
+.reader-page[data-edition="sa"] .sa-padartha :is(th,td):first-child{width:40%}
+.reader-page[data-edition="sa"] .sa-uncertainty{font-size:.9em;color:var(--muted,#53655e);border-inline-start:2px solid var(--line,#dce3dc);padding-inline-start:.65em}
+.reader-page[data-edition="sa"] .verse{white-space:pre-line}
+@media(max-width:390px){.reader-page[data-edition="sa"] .sa-padartha :is(th,td){padding:.35em .38em}}
