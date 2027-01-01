@@ -1,14 +1,14 @@
 // Reading preferences and progress stay in this browser, separate from analytics.
 window.readingEdition=(()=>{
   const book='/kn/mudgala-purana/',key='mudgala.reading-language',progress='mudgala.reading-position.v1';
-  const versePattern=/^kh\d{2}-ch\d{3}-[a-z]?v\d+$/;
+  const versePattern=/^kh\d{2}-ch\d{3}-[a-z]?v\d+(?:-r(?:[2-9]|[1-9]\d+))?$/;
   const chapterPath=/^\/([a-z]{2,3})\/mudgala-purana\/khanda-([1-9])\/([1-9]\d?)\/$/;
   const labels={kn:'ಓದುವುದನ್ನು ಮುಂದುವರಿಸಿ',en:'Continue reading',hi:'पढ़ना जारी रखें',sa:'पठनम् अनुवर्तयतु',es:'Seguir leyendo',de:'Weiterlesen',pt:'Continuar a leitura',ja:'続きを読む',mr:'वाचन सुरू ठेवा',gu:'વાંચન ચાલુ રાખો',fr:'Continuer la lecture',ta:'தொடர்ந்து படிக்கவும்',te:'చదవడం కొనసాగించండి',ru:'Продолжить чтение',zh:'继续阅读',ar:'متابعة القراءة',ml:'വായന തുടരുക',as:'পঢ়া অব্যাহত ৰাখক',or:'ପଢ଼ିବା ଜାରି ରଖନ୍ତୁ'};
   function read(k){try{return localStorage.getItem(k);}catch{return null;}}
   function write(k,v){try{localStorage.setItem(k,v);}catch{}}
   function validPosition(code,value){
     const route=chapterPath.exec(value?.path||'');
-    const verse=/^kh(\d{2})-ch(\d{3})-[a-z]?v\d+$/.exec(value?.anchor||'');
+    const verse=/^kh(\d{2})-ch(\d{3})-[a-z]?v\d+(?:-r(?:[2-9]|[1-9]\d+))?$/.exec(value?.anchor||'');
     return !!route&&!!verse&&route[1]===code&&+route[2]===+verse[1]&&+route[3]===+verse[2];
   }
   function positions(){
@@ -43,7 +43,7 @@ window.readingEdition=(()=>{
     const prefix='kh'+String(k).padStart(2,'0')+'-ch'+String(c).padStart(3,'0')+'-';
     const out=new URL('/'+edition.code+'/mudgala-purana/khanda-'+k+'/'+c+'/',document.baseURI);
     if(context?.get('listen')==='1')out.searchParams.set('listen','1');
-    if(versePattern.test(verse||'')&&verse.startsWith(prefix))out.hash=verse;
+    if(versePattern.test(verse||'')&&verse.startsWith(prefix)&&(!/-r\d+$/.test(verse)||edition.code==='sa'))out.hash=verse;
     return out.href;
   }
   function url(edition,context){

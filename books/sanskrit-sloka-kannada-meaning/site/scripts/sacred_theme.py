@@ -139,9 +139,9 @@ def reader_page(s,route,lang):
     # Keep one h1 within #chapter-content (chapter.js uses it for position).
     match=re.search(r'<h1 class="chapter-title">.*?</h1>',s,re.S)
     if not match:return s
-    first=re.search(r'id="(kh\d{2}-ch\d{3}-[a-z]?v\d+)"',s[match.end():])
+    first=re.search(r'id="(kh\d{2}-ch\d{3}-[a-z]?v\d+(?:-r\d+)?)"',s[match.end():])
     if not first:return s
-    count=len(set(re.findall(r'id="(kh\d{2}-ch\d{3}-[a-z]?v\d+)"',s)))
+    count=len(set(re.findall(r'id="(kh\d{2}-ch\d{3}-[a-z]?v\d+(?:-r\d+)?)"',s)))
     bkh=re.search(r'data-khanda="(\d+)"',s);bch=re.search(r'data-chapter="(\d+)"',s)
     assert bkh and bch
     k,c=int(bkh[1]),int(bch[1])
